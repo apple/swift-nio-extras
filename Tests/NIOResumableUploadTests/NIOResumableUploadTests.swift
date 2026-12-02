@@ -759,6 +759,64 @@ final class NIOResumableUploadTests: XCTestCase {
         XCTAssertTrue(try channel.finish().isClean)
     }
 
+    func testResumableUploadAppendingContentLengthOverflow() throws {
+        let channel = EmbeddedChannel()
+        let recorder = InboundRecorder<HTTPRequestPart, Never>()
+
+        let context = HTTPResumableUploadContext(origin: "https://example.com")
+        try channel.pipeline.syncOperations.addHandler(
+            HTTPResumableUploadHandler(context: context, handlers: [recorder])
+        )
+
+        var request = HTTPRequest(method: .post, scheme: "https", authority: "example.com", path: "/")
+        request.headerFields[.uploadDraftInteropVersion] = "6"
+        request.headerFields[.uploadComplete] = "?0"
+        request.headerFields[.contentLength] = "1"
+        try channel.writeInbound(HTTPRequestPart.head(request))
+        try channel.writeInbound(HTTPRequestPart.body(ByteBuffer(string: "A")))
+        try channel.writeInbound(HTTPRequestPart.end(nil))
+
+        let responsePart = try channel.readOutbound(as: HTTPResponsePart.self)
+        guard case .head(let response) = responsePart else {
+            XCTFail("Part is not response headers")
+            return
+        }
+        XCTAssertEqual(response.status.code, 104)
+        let location = try XCTUnwrap(response.headerFields[.location])
+        let resumptionPath = try XCTUnwrap(URLComponents(string: location)?.path)
+
+        let finalResponsePart = try channel.readOutbound(as: HTTPResponsePart.self)
+        guard case .head(let finalResponse) = finalResponsePart else {
+            XCTFail("Part is not final response headers")
+            return
+        }
+        XCTAssertEqual(finalResponse.status.code, 201)
+        XCTAssertEqual(finalResponse.headerFields[.uploadOffset], "1")
+        XCTAssertEqual(try channel.readOutbound(as: HTTPResponsePart.self), .end(nil))
+
+        let channel2 = EmbeddedChannel()
+        try channel2.pipeline.syncOperations.addHandler(HTTPResumableUploadHandler(context: context, handlers: []))
+        var request2 = HTTPRequest(method: .patch, scheme: "https", authority: "example.com", path: resumptionPath)
+        request2.headerFields[.uploadDraftInteropVersion] = "6"
+        request2.headerFields[.uploadComplete] = "?1"
+        request2.headerFields[.uploadOffset] = "1"
+        request2.headerFields[.contentLength] = "\(Int64.max)"
+        request2.headerFields[.contentType] = "application/partial-upload"
+        try channel2.writeInbound(HTTPRequestPart.head(request2))
+        try channel2.writeInbound(HTTPRequestPart.end(nil))
+
+        let responsePart2 = try channel2.readOutbound(as: HTTPResponsePart.self)
+        guard case .head(let response2) = responsePart2 else {
+            XCTFail("Part is not response headers")
+            return
+        }
+        XCTAssertEqual(response2.status.code, 409)
+        XCTAssertEqual(response2.headerFields[.uploadOffset], "1")
+        XCTAssertEqual(try channel2.readOutbound(as: HTTPResponsePart.self), .end(nil))
+        XCTAssertTrue(try channel2.finish().isClean)
+        XCTAssertTrue(try channel.finish().isClean)
+    }
+
     func testChannelInitHandlesParentThrowingOnOptionsRead() throws {
         let channel = EmbeddedChannel()
         let recorder = InboundRecorder<HTTPRequestPart, Never>()
