@@ -241,4 +241,187 @@ final class NIOHTTPTypesHTTP2Tests: XCTestCase {
             XCTAssertEqual(error as? HTTP2TypeConversionError, .unknownPseudoField)
         }
     }
+
+    func testServerCodecSendsAHeadOnlyResponseAsOneHeadersFrameWithEndStream() throws {
+        try self.channel.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTPServerCodec())
+
+        let headWritten = self.channel.write(HTTPResponsePart.head(Self.response))
+        let endWritten = self.channel.write(HTTPResponsePart.end(nil))
+        self.channel.flush()
+
+        XCTAssertNoThrow(try headWritten.wait())
+        XCTAssertNoThrow(try endWritten.wait())
+        let headers = try self.readOutboundHeaders()
+        XCTAssertEqual(headers.headers, Self.oldResponse)
+        XCTAssertTrue(headers.endStream)
+        XCTAssertNil(try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self))
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecSetsEndStreamOnTheLastDataFrame() throws {
+        try self.channel.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTPServerCodec())
+
+        self.channel.write(HTTPResponsePart.head(Self.response), promise: nil)
+        self.channel.write(HTTPResponsePart.body(ByteBuffer(string: "hello")), promise: nil)
+        let endWritten = self.channel.write(HTTPResponsePart.end(nil))
+        self.channel.flush()
+
+        XCTAssertNoThrow(try endWritten.wait())
+        let headers = try self.readOutboundHeaders()
+        XCTAssertEqual(headers.headers, Self.oldResponse)
+        XCTAssertFalse(headers.endStream)
+        let data = try self.readOutboundData()
+        XCTAssertEqual(data.data, .byteBuffer(ByteBuffer(string: "hello")))
+        XCTAssertTrue(data.endStream)
+        XCTAssertNil(try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self))
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecEndsTheStreamWithAnEmptyDataFrameWhenTheHeadWasFlushed() throws {
+        try self.channel.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTPServerCodec())
+
+        try self.channel.writeOutbound(HTTPResponsePart.head(Self.response))
+        try self.channel.writeOutbound(HTTPResponsePart.end(nil))
+
+        let headers = try self.readOutboundHeaders()
+        XCTAssertEqual(headers.headers, Self.oldResponse)
+        XCTAssertFalse(headers.endStream)
+        let data = try self.readOutboundData()
+        XCTAssertEqual(data.data, .byteBuffer(ByteBuffer()))
+        XCTAssertTrue(data.endStream)
+        XCTAssertNil(try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self))
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecSendsTrailersAfterTheHeldHead() throws {
+        try self.channel.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTPServerCodec())
+
+        self.channel.write(HTTPResponsePart.head(Self.response), promise: nil)
+        self.channel.write(HTTPResponsePart.end(Self.trailers), promise: nil)
+        self.channel.flush()
+
+        let headers = try self.readOutboundHeaders()
+        XCTAssertEqual(headers.headers, Self.oldResponse)
+        XCTAssertFalse(headers.endStream)
+        let trailers = try self.readOutboundHeaders()
+        XCTAssertEqual(trailers.headers, Self.oldTrailers)
+        XCTAssertTrue(trailers.endStream)
+        XCTAssertNil(try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self))
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecNeverSetsEndStreamOnAnInformationalHead() throws {
+        try self.channel.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTPServerCodec())
+
+        self.channel.write(HTTPResponsePart.head(HTTPResponse(status: .earlyHints)), promise: nil)
+        self.channel.write(HTTPResponsePart.end(nil), promise: nil)
+        self.channel.flush()
+
+        let informational = try self.readOutboundHeaders()
+        XCTAssertEqual(informational.headers, [":status": "103"])
+        XCTAssertFalse(informational.endStream)
+        let data = try self.readOutboundData()
+        XCTAssertEqual(data.data, .byteBuffer(ByteBuffer()))
+        XCTAssertTrue(data.endStream)
+        XCTAssertNil(try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self))
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecSetsEndStreamOnTheFinalHeadAfterAnInformationalHead() throws {
+        try self.channel.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTPServerCodec())
+
+        self.channel.write(HTTPResponsePart.head(HTTPResponse(status: .earlyHints)), promise: nil)
+        self.channel.write(HTTPResponsePart.head(Self.response), promise: nil)
+        self.channel.write(HTTPResponsePart.end(nil), promise: nil)
+        self.channel.flush()
+
+        let informational = try self.readOutboundHeaders()
+        XCTAssertEqual(informational.headers, [":status": "103"])
+        XCTAssertFalse(informational.endStream)
+        let headers = try self.readOutboundHeaders()
+        XCTAssertEqual(headers.headers, Self.oldResponse)
+        XCTAssertTrue(headers.endStream)
+        XCTAssertNil(try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self))
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecWritesTheHeldHeadBeforeAReset() throws {
+        try self.channel.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTPServerCodec())
+
+        self.channel.write(HTTPResponsePart.head(Self.response), promise: nil)
+        try self.channel.triggerUserOutboundEvent(NIOHTTP2FramePayloadToHTTPEvent.reset(code: .cancel)).wait()
+
+        let headers = try self.readOutboundHeaders()
+        XCTAssertEqual(headers.headers, Self.oldResponse)
+        XCTAssertFalse(headers.endStream)
+        switch try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self) {
+        case .rstStream(.cancel):
+            break
+        default:
+            XCTFail("expected reset")
+        }
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecWritesTheHeldHeadWhenAnErrorIsCaught() throws {
+        let errorRecorder = ErrorRecorder()
+        try self.channel.pipeline.syncOperations.addHandlers(HTTP2FramePayloadToHTTPServerCodec(), errorRecorder)
+
+        self.channel.write(HTTPResponsePart.head(Self.response), promise: nil)
+        self.channel.pipeline.fireErrorCaught(ChannelError.inappropriateOperationForState)
+        self.channel.write(HTTPResponsePart.end(nil), promise: nil)
+        self.channel.flush()
+
+        XCTAssertEqual(errorRecorder.caughtErrors.count, 1)
+        let headers = try self.readOutboundHeaders()
+        XCTAssertEqual(headers.headers, Self.oldResponse)
+        XCTAssertFalse(headers.endStream)
+        let data = try self.readOutboundData()
+        XCTAssertTrue(data.endStream)
+        XCTAssertNil(try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self))
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecWritesTheHeldHeadWhenRemoved() throws {
+        let codec = HTTP2FramePayloadToHTTPServerCodec()
+        try self.channel.pipeline.syncOperations.addHandler(codec)
+
+        let headWritten = self.channel.write(HTTPResponsePart.head(Self.response))
+        try self.channel.pipeline.syncOperations.removeHandler(codec).wait()
+        self.channel.flush()
+
+        XCTAssertNoThrow(try headWritten.wait())
+        let headers = try self.readOutboundHeaders()
+        XCTAssertEqual(headers.headers, Self.oldResponse)
+        XCTAssertFalse(headers.endStream)
+        XCTAssertNil(try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self))
+        XCTAssertTrue(try self.channel.finish().isClean)
+    }
+
+    func testServerCodecFailsTheHeldWriteWhenTheChannelCloses() throws {
+        try self.channel.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTPServerCodec())
+
+        let headWritten = self.channel.write(HTTPResponsePart.head(Self.response))
+
+        XCTAssertTrue(try self.channel.finish().isClean)
+        XCTAssertThrowsError(try headWritten.wait()) { error in
+            XCTAssertEqual(error as? ChannelError, .ioOnClosedChannel)
+        }
+    }
+
+    private func readOutboundHeaders() throws -> HTTP2Frame.FramePayload.Headers {
+        guard case .headers(let headers) = try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self) else {
+            XCTFail("expected a HEADERS frame")
+            throw ChannelError.inappropriateOperationForState
+        }
+        return headers
+    }
+
+    private func readOutboundData() throws -> HTTP2Frame.FramePayload.Data {
+        guard case .data(let data) = try self.channel.readOutbound(as: HTTP2Frame.FramePayload.self) else {
+            XCTFail("expected a DATA frame")
+            throw ChannelError.inappropriateOperationForState
+        }
+        return data
+    }
 }
