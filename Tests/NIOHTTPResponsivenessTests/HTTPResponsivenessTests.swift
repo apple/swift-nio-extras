@@ -244,6 +244,33 @@ final class NIOHTTPResponsivenessTests: XCTestCase {
         }
     }
 
+    func testMuxDripRejectsOutOfRangeStatusCode() throws {
+        for code in [-1, 0, 100, 199, 1000, Int.min, Int.max] {
+            let channel = EmbeddedChannel(
+                handler: SimpleResponsivenessRequestMux(
+                    responsivenessConfigBuffer: ByteBuffer(string: "test")
+                )
+            )
+            try channel.writeInbound(
+                HTTPRequestPart.head(
+                    HTTPRequest(
+                        method: .get,
+                        scheme: "http",
+                        authority: "localhost:8888",
+                        path: "/drip?code=\(code)"
+                    )
+                )
+            )
+
+            guard case let .head(head) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+                XCTFail("expected response head")
+                return
+            }
+            XCTAssertEqual(head.status, .badRequest)
+            let _ = try channel.finish()
+        }
+    }
+
     func testMuxForwardOther() throws {
         for val in NIOHTTPResponsivenessTests.defaultValues {
             let channel = EmbeddedChannel(
