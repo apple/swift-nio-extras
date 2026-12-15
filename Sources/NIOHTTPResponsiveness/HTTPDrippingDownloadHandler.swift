@@ -102,6 +102,9 @@ public final class HTTPDrippingDownloadHandler: ChannelDuplexHandler {
             case "delay":
                 self.delay = .seconds(Int64(secondNum))
             case "code":
+                guard (200...999).contains(secondNum) else {
+                    return nil
+                }
                 self.code = HTTPResponse.Status(code: secondNum)
             default:
                 continue

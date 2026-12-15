@@ -62,6 +62,15 @@ final class HTTPDrippingDownloadHandlerTests: XCTestCase {
         try dripTest(count: 1, size: 0)
     }
 
+    func testQueryArgsStatusCodeRange() {
+        for code in ["200", "999"] {
+            XCTAssertNotNil(HTTPDrippingDownloadHandler(queryArgsString: "code=\(code)"[...].utf8))
+        }
+        for code in ["-1", "0", "100", "101", "199", "1000", "\(Int.min)", "\(Int.max)"] {
+            XCTAssertNil(HTTPDrippingDownloadHandler(queryArgsString: "code=\(code)"[...].utf8))
+        }
+    }
+
     func dripTest(
         count: Int,
         size: Int = 1024,
