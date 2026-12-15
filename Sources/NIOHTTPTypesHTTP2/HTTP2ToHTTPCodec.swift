@@ -18,12 +18,69 @@ import NIOHPACK
 import NIOHTTP2
 import NIOHTTPTypes
 
+private struct OutboundFrameWrite {
+    enum Frame {
+        case headers(HTTP2Frame.FramePayload.Headers)
+        case data(HTTP2Frame.FramePayload.Data)
+    }
+
+    var frame: Frame
+    var promise: EventLoopPromise<Void>?
+
+    var payload: HTTP2Frame.FramePayload {
+        switch self.frame {
+        case .headers(let headers):
+            return .headers(headers)
+        case .data(let data):
+            return .data(data)
+        }
+    }
+
+    mutating func setEndStream() {
+        switch self.frame {
+        case .headers(var headers):
+            headers.endStream = true
+            self.frame = .headers(headers)
+        case .data(var data):
+            data.endStream = true
+            self.frame = .data(data)
+        }
+    }
+
+    static func end(
+        _ trailers: HTTPFields?,
+        after held: OutboundFrameWrite?,
+        promise: EventLoopPromise<Void>?,
+        allocator: ByteBufferAllocator
+    ) -> (first: OutboundFrameWrite?, second: OutboundFrameWrite?) {
+        if let trailers {
+            let write = OutboundFrameWrite(
+                frame: .headers(.init(headers: HPACKHeaders(trailers), endStream: true)),
+                promise: promise
+            )
+            return (first: held, second: write)
+        }
+        guard var held else {
+            let write = OutboundFrameWrite(
+                frame: .data(.init(data: .byteBuffer(allocator.buffer(capacity: 0)), endStream: true)),
+                promise: promise
+            )
+            return (first: write, second: nil)
+        }
+        held.setEndStream()
+        held.promise.setOrCascade(to: promise)
+        return (first: held, second: nil)
+    }
+}
+
 // MARK: - Client
 
 private struct BaseClientCodec {
     private var headerStateMachine: HTTP2HeadersStateMachine = .init(mode: .client)
 
     private var outgoingHTTP1RequestHead: HTTPRequest?
+
+    private var heldWrite: OutboundFrameWrite?
 
     mutating func processInboundData(
         _ data: HTTP2Frame.FramePayload
@@ -79,28 +136,36 @@ private struct BaseClientCodec {
 
     mutating func processOutboundData(
         _ data: HTTPRequestPart,
+        promise: EventLoopPromise<Void>?,
         allocator: ByteBufferAllocator
-    ) throws -> HTTP2Frame.FramePayload {
+    ) throws -> (first: OutboundFrameWrite?, second: OutboundFrameWrite?) {
         switch data {
         case .head(let head):
             precondition(self.outgoingHTTP1RequestHead == nil, "Only a single HTTP request allowed per HTTP2 stream")
             self.outgoingHTTP1RequestHead = head
-            let headerContent = HTTP2Frame.FramePayload.Headers(headers: HPACKHeaders(head))
-            return .headers(headerContent)
+            let write = OutboundFrameWrite(frame: .headers(.init(headers: HPACKHeaders(head))), promise: promise)
+            return (first: self.hold(write), second: nil)
         case .body(let body):
-            return .data(HTTP2Frame.FramePayload.Data(data: .byteBuffer(body)))
+            let write = OutboundFrameWrite(frame: .data(.init(data: .byteBuffer(body))), promise: promise)
+            return (first: self.hold(write), second: nil)
         case .end(let trailers):
-            if let trailers {
-                return .headers(
-                    .init(
-                        headers: HPACKHeaders(trailers),
-                        endStream: true
-                    )
-                )
-            } else {
-                return .data(.init(data: .byteBuffer(allocator.buffer(capacity: 0)), endStream: true))
-            }
+            return OutboundFrameWrite.end(
+                trailers,
+                after: self.releaseHeldWrite(),
+                promise: promise,
+                allocator: allocator
+            )
         }
+    }
+
+    mutating func releaseHeldWrite() -> OutboundFrameWrite? {
+        defer { self.heldWrite = nil }
+        return self.heldWrite
+    }
+
+    private mutating func hold(_ write: OutboundFrameWrite) -> OutboundFrameWrite? {
+        defer { self.heldWrite = write }
+        return self.heldWrite
     }
 }
 
@@ -142,23 +207,55 @@ public final class HTTP2FramePayloadToHTTPClientCodec: ChannelDuplexHandler, Rem
         let requestPart = self.unwrapOutboundIn(data)
 
         do {
-            let transformedPayload = try self.baseCodec.processOutboundData(
+            let (first, second) = try self.baseCodec.processOutboundData(
                 requestPart,
+                promise: promise,
                 allocator: context.channel.allocator
             )
-            context.write(self.wrapOutboundOut(transformedPayload), promise: promise)
+            if let first {
+                context.write(self.wrapOutboundOut(first.payload), promise: first.promise)
+            }
+            if let second {
+                context.write(self.wrapOutboundOut(second.payload), promise: second.promise)
+            }
         } catch {
             promise?.fail(error)
             context.fireErrorCaught(error)
         }
     }
 
+    public func flush(context: ChannelHandlerContext) {
+        self.writeHeldFrame(context: context)
+        context.flush()
+    }
+
+    public func errorCaught(context: ChannelHandlerContext, error: any Error) {
+        self.writeHeldFrame(context: context)
+        context.fireErrorCaught(error)
+    }
+
     public func triggerUserOutboundEvent(context: ChannelHandlerContext, event: Any, promise: EventLoopPromise<Void>?) {
         if let ev = event as? NIOHTTP2FramePayloadToHTTPEvent, let code = ev.reset {
+            self.writeHeldFrame(context: context)
             context.writeAndFlush(self.wrapOutboundOut(.rstStream(code)), promise: promise)
             return
         }
         context.triggerUserOutboundEvent(event, promise: promise)
+    }
+
+    public func removeHandler(context: ChannelHandlerContext, removalToken: ChannelHandlerContext.RemovalToken) {
+        self.writeHeldFrame(context: context)
+        context.leavePipeline(removalToken: removalToken)
+    }
+
+    public func handlerRemoved(context: ChannelHandlerContext) {
+        self.baseCodec.releaseHeldWrite()?.promise?.fail(ChannelError.ioOnClosedChannel)
+    }
+
+    private func writeHeldFrame(context: ChannelHandlerContext) {
+        if let held = self.baseCodec.releaseHeldWrite() {
+            context.write(self.wrapOutboundOut(held.payload), promise: held.promise)
+        }
     }
 }
 
@@ -166,36 +263,6 @@ public final class HTTP2FramePayloadToHTTPClientCodec: ChannelDuplexHandler, Rem
 extension HTTP2FramePayloadToHTTPClientCodec: Sendable {}
 
 // MARK: - Server
-
-private struct OutboundFrameWrite {
-    enum Frame {
-        case headers(HTTP2Frame.FramePayload.Headers)
-        case data(HTTP2Frame.FramePayload.Data)
-    }
-
-    var frame: Frame
-    var promise: EventLoopPromise<Void>?
-
-    var payload: HTTP2Frame.FramePayload {
-        switch self.frame {
-        case .headers(let headers):
-            return .headers(headers)
-        case .data(let data):
-            return .data(data)
-        }
-    }
-
-    mutating func setEndStream() {
-        switch self.frame {
-        case .headers(var headers):
-            headers.endStream = true
-            self.frame = .headers(headers)
-        case .data(var data):
-            data.endStream = true
-            self.frame = .data(data)
-        }
-    }
-}
 
 private struct BaseServerCodec {
     private var headerStateMachine: HTTP2HeadersStateMachine = .init(mode: .server)
@@ -255,23 +322,12 @@ private struct BaseServerCodec {
             let write = OutboundFrameWrite(frame: .data(.init(data: .byteBuffer(body))), promise: promise)
             return (first: self.hold(write), second: nil)
         case .end(let trailers):
-            if let trailers {
-                let write = OutboundFrameWrite(
-                    frame: .headers(.init(headers: HPACKHeaders(trailers), endStream: true)),
-                    promise: promise
-                )
-                return (first: self.releaseHeldWrite(), second: write)
-            }
-            guard var held = self.releaseHeldWrite() else {
-                let write = OutboundFrameWrite(
-                    frame: .data(.init(data: .byteBuffer(allocator.buffer(capacity: 0)), endStream: true)),
-                    promise: promise
-                )
-                return (first: write, second: nil)
-            }
-            held.setEndStream()
-            held.promise.setOrCascade(to: promise)
-            return (first: held, second: nil)
+            return OutboundFrameWrite.end(
+                trailers,
+                after: self.releaseHeldWrite(),
+                promise: promise,
+                allocator: allocator
+            )
         }
     }
 
