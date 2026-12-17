@@ -96,8 +96,14 @@ public final class HTTPDrippingDownloadHandler: ChannelDuplexHandler {
             case "frequency":
                 self.frequency = .seconds(Int64(secondNum))
             case "size":
+                guard secondNum >= 0 else {
+                    return nil
+                }
                 self.size = secondNum
             case "count":
+                guard secondNum >= 0 else {
+                    return nil
+                }
                 self.count = secondNum
             case "delay":
                 self.delay = .seconds(Int64(secondNum))

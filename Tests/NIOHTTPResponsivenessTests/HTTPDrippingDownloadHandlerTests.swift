@@ -71,6 +71,15 @@ final class HTTPDrippingDownloadHandlerTests: XCTestCase {
         }
     }
 
+    func testQueryArgsRejectNegativeSizeAndCount() {
+        for query in ["size=-1", "count=-1", "size=-5&count=1", "size=-1&count=-1", "count=2&size=-1024"] {
+            XCTAssertNil(HTTPDrippingDownloadHandler(queryArgsString: query[...].utf8), query)
+        }
+        for query in ["size=0", "count=0", "size=1024&count=2"] {
+            XCTAssertNotNil(HTTPDrippingDownloadHandler(queryArgsString: query[...].utf8), query)
+        }
+    }
+
     func dripTest(
         count: Int,
         size: Int = 1024,

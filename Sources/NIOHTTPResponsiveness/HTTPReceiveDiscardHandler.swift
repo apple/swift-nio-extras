@@ -44,7 +44,7 @@ public final class HTTPReceiveDiscardHandler: ChannelInboundHandler {
             self.received += buffer.readableBytes
 
             // If the expectation is violated, send 4xx
-            if let expectation = self.expectation, self.received > expectation {
+            if !self.expectationViolated, let expectation = self.expectation, self.received > expectation {
                 self.onExpectationViolated(context: context, expectation: expectation)
             }
         case .end:
