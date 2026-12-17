@@ -244,6 +244,65 @@ final class NIOHTTPResponsivenessTests: XCTestCase {
         }
     }
 
+    func testUploadMoreThanExpectedRespondsOnce() throws {
+        let channel = EmbeddedChannel(handler: HTTPReceiveDiscardHandler(expectation: 5))
+        try channel.writeInbound(
+            HTTPRequestPart.head(
+                HTTPRequest(
+                    method: .post,
+                    scheme: "http",
+                    authority: "localhost:8888",
+                    path: "/responsiveness/upload"
+                )
+            )
+        )
+        for _ in 0..<3 {
+            try channel.writeInbound(HTTPRequestPart.body(ByteBuffer(repeating: 0, count: 10)))
+        }
+        try channel.writeInbound(HTTPRequestPart.end(nil))
+
+        var heads = 0
+        var ends = 0
+        while let part = try channel.readOutbound(as: HTTPResponsePart.self) {
+            switch part {
+            case .head(let head):
+                heads += 1
+                XCTAssertEqual(head.status, .badRequest)
+            case .body:
+                break
+            case .end:
+                ends += 1
+            }
+        }
+        XCTAssertEqual(heads, 1)
+        XCTAssertEqual(ends, 1)
+        let _ = try channel.finish()
+    }
+
+    func testMuxDownloadRejectsNegativeSize() throws {
+        let channel = EmbeddedChannel(
+            handler: SimpleResponsivenessRequestMux(
+                responsivenessConfigBuffer: ByteBuffer(string: "test")
+            )
+        )
+        try channel.writeInbound(
+            HTTPRequestPart.head(
+                HTTPRequest(
+                    method: .get,
+                    scheme: "http",
+                    authority: "localhost:8888",
+                    path: "/responsiveness/download/-5"
+                )
+            )
+        )
+        guard case let .head(head) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+            XCTFail("expected response head")
+            return
+        }
+        XCTAssertEqual(head.status, .notFound)
+        let _ = try channel.finish()
+    }
+
     func testMuxDripRejectsOutOfRangeStatusCode() throws {
         for code in [-1, 0, 100, 199, 1000, Int.min, Int.max] {
             let channel = EmbeddedChannel(
