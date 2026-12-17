@@ -238,11 +238,6 @@ public final class HTTP2FramePayloadToHTTPClientCodec: ChannelDuplexHandler, Rem
         context.flush()
     }
 
-    public func errorCaught(context: ChannelHandlerContext, error: any Error) {
-        self.writeHeldFrame(context: context)
-        context.fireErrorCaught(error)
-    }
-
     public func triggerUserOutboundEvent(context: ChannelHandlerContext, event: Any, promise: EventLoopPromise<Void>?) {
         if let ev = event as? NIOHTTP2FramePayloadToHTTPEvent, let code = ev.reset {
             self.writeHeldFrame(context: context)
@@ -401,11 +396,6 @@ public final class HTTP2FramePayloadToHTTPServerCodec: ChannelDuplexHandler, Rem
     public func flush(context: ChannelHandlerContext) {
         self.writeHeldFrame(context: context)
         context.flush()
-    }
-
-    public func errorCaught(context: ChannelHandlerContext, error: any Error) {
-        self.writeHeldFrame(context: context)
-        context.fireErrorCaught(error)
     }
 
     public func triggerUserOutboundEvent(context: ChannelHandlerContext, event: Any, promise: EventLoopPromise<Void>?) {
