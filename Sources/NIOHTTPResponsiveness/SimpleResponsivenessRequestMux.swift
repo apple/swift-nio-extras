@@ -108,7 +108,7 @@ public final class SimpleResponsivenessRequestMux: ChannelInboundHandler {
                         status: .ok,
                         body: self.responsivenessConfigBuffer
                     )
-                case (.get, .some(""), .some("responsiveness"), .some("download"), .some(let size)):
+                case (.get, .some(""), .some("responsiveness"), .some("download"), .some(let size)) where size >= 0:
                     try context.pipeline.syncOperations.addHandler(
                         HTTPDrippingDownloadHandler(count: 1, size: size),
                         position: .after(self)
