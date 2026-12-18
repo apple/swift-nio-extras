@@ -162,10 +162,12 @@ private struct BaseClientCodec {
             precondition(self.outgoingHTTP1RequestHead == nil, "Only a single HTTP request allowed per HTTP2 stream")
             self.outgoingHTTP1RequestHead = head
             let write = OutboundFrameWrite(frame: .headers(.init(headers: HPACKHeaders(head))), promise: promise)
-            return OutboundWrites(released: self.hold(write))
+            precondition(self.heldWrite == nil, "The request head must be the first part of a request")
+            self.heldWrite = write
+            return OutboundWrites()
         case .body(let body):
             let write = OutboundFrameWrite(frame: .data(body), promise: promise)
-            return OutboundWrites(released: self.hold(write))
+            return OutboundWrites(released: self.releaseHeldWrite(replacingWith: write))
         case .end(let trailers):
             return OutboundFrameWrite.end(
                 trailers,
@@ -181,7 +183,7 @@ private struct BaseClientCodec {
         return self.heldWrite
     }
 
-    private mutating func hold(_ write: OutboundFrameWrite) -> OutboundFrameWrite? {
+    private mutating func releaseHeldWrite(replacingWith write: OutboundFrameWrite) -> OutboundFrameWrite? {
         defer { self.heldWrite = write }
         return self.heldWrite
     }
@@ -321,10 +323,10 @@ private struct BaseServerCodec {
             if head.status.kind == .informational {
                 return OutboundWrites(released: self.releaseHeldWrite(), immediate: write)
             }
-            return OutboundWrites(released: self.hold(write))
+            return OutboundWrites(released: self.releaseHeldWrite(replacingWith: write))
         case .body(let body):
             let write = OutboundFrameWrite(frame: .data(body), promise: promise)
-            return OutboundWrites(released: self.hold(write))
+            return OutboundWrites(released: self.releaseHeldWrite(replacingWith: write))
         case .end(let trailers):
             return OutboundFrameWrite.end(
                 trailers,
@@ -340,7 +342,7 @@ private struct BaseServerCodec {
         return self.heldWrite
     }
 
-    private mutating func hold(_ write: OutboundFrameWrite) -> OutboundFrameWrite? {
+    private mutating func releaseHeldWrite(replacingWith write: OutboundFrameWrite) -> OutboundFrameWrite? {
         defer { self.heldWrite = write }
         return self.heldWrite
     }
