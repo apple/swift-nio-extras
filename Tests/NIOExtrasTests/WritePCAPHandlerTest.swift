@@ -862,6 +862,22 @@ class WritePCAPHandlerTest: XCTestCase {
         )
     }
 
+    func testUnixDomainSocketUsesExplicitFakeIPAddresses() throws {
+        let fakeLocalAddress = try SocketAddress(ipAddress: "192.0.2.1", port: 1234)
+        let fakeRemoteAddress = try SocketAddress(ipAddress: "198.51.100.2", port: 5678)
+        let handler = NIOWritePCAPHandler(
+            mode: .client,
+            fakeLocalAddress: fakeLocalAddress,
+            fakeRemoteAddress: fakeRemoteAddress,
+            fileSink: { self.accumulatedPackets.append($0) }
+        )
+        self.channel = EmbeddedChannel(handler: handler)
+        self.channel.localAddress = try SocketAddress(unixDomainSocketPath: "/tmp/local.sock")
+        try self.channel.connect(to: .init(unixDomainSocketPath: "/tmp/remote.sock")).wait()
+
+        try self.assertIPv4SYN(source: fakeLocalAddress, destination: fakeRemoteAddress)
+    }
+
     private func assertIPv4SYN(
         source: SocketAddress,
         destination: SocketAddress,
