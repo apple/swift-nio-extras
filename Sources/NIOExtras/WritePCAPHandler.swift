@@ -281,7 +281,7 @@ public class NIOWritePCAPHandler: RemovableChannelHandler {
         switch address {
         case .some(.v4), .some(.v6):
             return address
-        default:
+        case .some(.unixDomainSocket), .none:
             return nil
         }
     }
