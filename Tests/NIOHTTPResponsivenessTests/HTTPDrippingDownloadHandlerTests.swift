@@ -78,7 +78,7 @@ final class HTTPDrippingDownloadHandlerTests: XCTestCase {
         delay: TimeAmount = .seconds(5),
         code: HTTPResponse.Status = .ok
     ) throws {
-        #if compiler(>=6.2) && compiler(<6.3) && !canImport(Darwin)
+        #if compiler(<6.3) && !canImport(Darwin)
         throw XCTSkip("Runtime has runtime crashes that make this test useless on non-Apple platforms")
         #else
         let eventLoop = EmbeddedEventLoop()
