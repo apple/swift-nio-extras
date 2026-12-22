@@ -709,7 +709,7 @@ extension NIOWritePCAPHandler {
     ///
     /// A `SynchronizedFileSink` is thread-safe so can be used from any thread/`EventLoop`. After use, you
     /// _must_ call `syncClose` or `close` on the `SynchronizedFileSink` to shut it and all the associated resources down. Failing
-    /// to do so triggers undefined behaviour.
+    /// to do so triggers undefined behavior.
     public final class SynchronizedFileSink {
         private let fileHandle: NIOFileHandle
         private let workQueue: DispatchQueue

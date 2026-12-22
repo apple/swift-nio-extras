@@ -1,27 +1,27 @@
 # ``NIOHTTPCompression``
 
-Automatic compression and decompression of HTTP data.
+Compress and decompress HTTP payloads automatically in SwiftNIO pipelines.
 
 ## Overview
 
-Channel handlers to support automatic compression and decompression of HTTP data.  Add the handlers to your pipeline to support the features you need.
+Add these channel handlers to your pipeline to compress and decompress HTTP data automatically.
 
-`Content-Encoding`, `Content-Length`, and `accept-encoding` HTTP headers are set and respected where appropriate.
+The handlers set and respect the `Content-Encoding`, `Content-Length`, and `Accept-Encoding` HTTP headers.
 
-Be aware that this works best if there is sufficient data written between flushes.  This also performs compute on the event loop thread which could impact performance.
+Compression works best when you write enough data between flushes. Because compression runs on the event loop thread, heavy workloads can affect event loop latency.
 
 ## Topics
 
-### Client Channel Handlers
+### Client channel handlers
 
 - ``NIOHTTPRequestCompressor``
 - ``NIOHTTPResponseDecompressor``
 
-### Server Channel Handlers
+### Server channel handlers
 - ``NIOHTTPRequestDecompressor``
 - ``HTTPResponseCompressor``
 
-### Compression Methods
+### Compression methods
 
 - ``NIOCompression``
 - ``NIOHTTPDecompression``

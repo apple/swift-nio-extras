@@ -1,29 +1,27 @@
 # ``NIOExtras``
 
-A collection of helpful utilities to assist in building and debugging Swift-NIO based applications.
+Build and debug SwiftNIO applications with framing codecs, packet capture, and pipeline helpers.
 
 ## Overview
 
-A collection of helpful utilities to assist in building and debugging Swift-NIO based applications.  Topics covered include packet capture, the logging of channel pipeline events, frame decoding of various common forms and helpful data types.
+`NIOExtras` provides utilities for building and debugging SwiftNIO applications, including packet capture, channel pipeline event logging, common frame decoders, and pipeline helpers.
 
-Debugging aids include `ChannelHandler`s to log channel pipeline events both inbound and outbound; and a `ChannelHandler` to log data in packet capture format.
+Debugging tools include `ChannelHandler` types that log inbound and outbound channel pipeline events, as well as a handler that writes traffic in packet capture (`.pcap`) format.
 
-To support encoding and decoding helpers are provided for data frames which have fixed length; are new line terminated; contain a length prefix; or are defined by a `context-length` header.
+Encoding and decoding helpers handle fixed-length frames, newline-terminated frames, length-prefixed frames, and frames defined by a `Content-Length` header.
 
-To help simplify building a robust pipeline the ``ServerQuiescingHelper`` makes it easy to collect all child `Channel`s that a given server `Channel` accepts.
-
-Easy request response flows can be built using the ``RequestResponseHandler`` which takes a request and a promise which is fulfilled when an expected response is received.
+To simplify server shutdown, ``ServerQuiescingHelper`` tracks all child channels accepted by a server channel. For request-response flows, ``RequestResponseHandler`` pairs each outbound request and promise with its expected inbound response.
 
 ## Topics
 
-### Debugging Aids
+### Debugging aids
 
 - ``DebugInboundEventsHandler``
 - ``DebugOutboundEventsHandler``
 - ``NIOWritePCAPHandler``
 - ``NIOPCAPRingBuffer``
 
-### Encoding and Decoding
+### Encoding and decoding
 
 - ``FixedLengthFrameDecoder``
 - ``NIOJSONRPCFraming``
@@ -35,9 +33,9 @@ Easy request response flows can be built using the ``RequestResponseHandler`` wh
 - ``NIOExtrasErrors``
 - ``NIOExtrasError``
 
-### Channel Pipeline Aids
+### Channel pipeline aids
 - ``ServerQuiescingHelper``
 - ``RequestResponseHandler``
 
-### Data Types
+### Data types
 - ``NIOLengthFieldBitLength``

@@ -89,7 +89,7 @@ public struct SOCKSCommand: Hashable, Sendable {
     public static let connect = SOCKSCommand(value: 0x01)
 
     /// Used in protocols that require the client to accept connections
-    /// from the server, e.g. FTP.
+    /// from the server, for example FTP.
     public static let bind = SOCKSCommand(value: 0x02)
 
     /// Used to establish an association within the UDP relay process to
