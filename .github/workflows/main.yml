@@ -38,4 +38,4 @@ jobs:
         name: Release builds
         uses: apple/swift-nio/.github/workflows/release_builds.yml@main
         with:
-          linux_6_1_enabled: false
+            linux_6_1_enabled: false
