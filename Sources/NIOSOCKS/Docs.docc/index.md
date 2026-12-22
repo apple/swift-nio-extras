@@ -1,32 +1,30 @@
 # ``NIOSOCKS``
 
-SOCKS v5 protocol implementation
+Add SOCKS v5 proxy support to SwiftNIO pipelines.
 
 ## Overview
 
-An implementation of SOCKS v5 protocol.  See [RFC1928](https://www.rfc-editor.org/rfc/rfc1928).
+`NIOSOCKS` implements the SOCKS v5 protocol defined in [RFC 1928](https://www.rfc-editor.org/rfc/rfc1928).
 
-Add the appropriate channel handler to the start of your channel pipeline to use this protocol.
-
-For an example see the NIOSOCKSClient target.
+Add ``SOCKSClientHandler`` or ``SOCKSServerHandshakeHandler`` to the start of your channel pipeline to use this protocol. For a complete example, see the `NIOSOCKSClient` target.
 
 ## Topics
 
-### Channel Handlers
+### Channel handlers
 - ``SOCKSClientHandler``
 - ``SOCKSServerHandshakeHandler``
 
-### Client Messages
+### Client messages
 - ``ClientMessage``
 - ``ClientGreeting``
 - ``SOCKSRequest``
 
-### Server Messages
+### Server messages
 - ``ServerMessage``
 - ``SelectedAuthenticationMethod``
 - ``SOCKSResponse``
 
-### Supporting Types
+### Supporting types
 - ``AuthenticationMethod``
 - ``SOCKSServerReply``
 - ``SOCKSCommand``

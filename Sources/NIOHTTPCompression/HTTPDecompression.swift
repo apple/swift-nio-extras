@@ -53,7 +53,7 @@ public enum NIOHTTPDecompression: Sendable {
         case limit
         /// An error occured when inflating.  Error code is included to aid diagnosis.
         case inflationError(Int)
-        /// Decoder could not be initialised.  Error code is included to aid diagnosis.
+        /// The decoder couldn't be initialized. The error code is included to aid diagnosis.
         case initializationError(Int)
     }
 

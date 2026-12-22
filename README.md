@@ -1,23 +1,25 @@
 # NIOExtras
 
-NIOExtras is a good place for code that is related to NIO but not core. It can also be used to incubate APIs for tasks that are possible with core-NIO but are cumbersome today.
+Add utility channel handlers, framing codecs, and protocol helpers to SwiftNIO applications.
 
-What makes a good contribution to NIOExtras?
+NIOExtras collects code that is related to SwiftNIO without belonging in the core package, and incubates APIs for tasks that are possible with core NIO but cumbersome today.
 
-- a protocol encoder/decoder pair (also called "codec") that is often used but is small enough so it doesn't need its own repository
-- a helper to achieve a task that is harder-than-necessary to achieve with core-NIO
+Good contributions to NIOExtras include:
 
-## Code Quality / Stability
+- A commonly used protocol encoder/decoder pair (“codec”) that is too small to need its own repository.
+- A helper that simplifies a task that is harder than necessary with core NIO.
 
-All code will go through code review like in the other repositories related to the SwiftNIO project.
+## Code quality and stability
 
-`swift-nio-extras` part of the SwiftNIO 2 family of repositories and depends on the following:
+All code goes through code review, just like in the other SwiftNIO repositories.
 
-- [`swift-nio`](https://github.com/apple/swift-nio), version 2.30.0 or better.
-- Swift 5.7.1
-- `zlib` and its development headers installed on the system. But don't worry, you'll find `zlib` on pretty much any UNIX system that can compile any sort of code.
+`swift-nio-extras` is part of the SwiftNIO 2 family of repositories and depends on:
 
-To depend on `swift-nio-extras`, put the following in the `dependencies` of your `Package.swift`:
+- [`swift-nio`](https://github.com/apple/swift-nio) 2.30.0 or newer.
+- Swift 6.1 or newer.
+- `zlib` and its development headers installed on the system (available on almost any UNIX system with a compiler toolchain).
+
+To depend on `swift-nio-extras`, add the following entry to `dependencies` in your `Package.swift`:
 
 ```swift
 .package(url: "https://github.com/apple/swift-nio-extras.git", from: "1.0.0"),
@@ -25,9 +27,9 @@ To depend on `swift-nio-extras`, put the following in the `dependencies` of your
 
 ### Support for older Swift versions
 
-The most recent versions of SwiftNIO Extras support Swift 5.7.1 and newer. The minimum Swift version supported by SwiftNIO Extras releases are detailed below:
+Recent versions of SwiftNIO Extras support Swift 6.1 and newer. The following table lists the minimum Swift version for each release:
 
-SwiftNIO Extras     | Minimum Swift Version
+SwiftNIO Extras     | Minimum Swift version
 --------------------|----------------------
 `1.0.0 ..< 1.10.0`  | 5.0
 `1.10.0 ..< 1.11.0` | 5.2
@@ -40,27 +42,26 @@ SwiftNIO Extras     | Minimum Swift Version
 `1.30.0 ..< 1.34.0` | 6.0
 `1.34.0 ..<`        | 6.1
 
-On the [`nio-extras-0.1`](https://github.com/apple/swift-nio-extras/tree/nio-extras-0.1) branch, you can find the `swift-nio-extras` version for the SwiftNIO 1 family. It requires Swift 4.1 or better.
+Find the `swift-nio-extras` version for the SwiftNIO 1 family on the [`nio-extras-0.1`](https://github.com/apple/swift-nio-extras/tree/nio-extras-0.1) branch (requires Swift 4.1 or newer).
 
-## Current Contents
+## Contents
 
-- [`QuiescingHelper`](Sources/NIOExtras/QuiescingHelper.swift): Helps to quiesce
-  a server by notifying user code when all previously open connections have closed.
-- [`LineBasedFrameDecoder`](Sources/NIOExtras/LineBasedFrameDecoder.swift) Splits incoming `ByteBuffer`s on line endings.
-- [`FixedLengthFrameDecoder`](Sources/NIOExtras/FixedLengthFrameDecoder.swift) Splits incoming `ByteBuffer`s by a fixed number of bytes.
-- [`LengthFieldBasedFrameDecoder`](Sources/NIOExtras/LengthFieldBasedFrameDecoder.swift) Splits incoming `ByteBuffer`s by a number of bytes specified in a fixed length header contained within the buffer.
-- [`LengthFieldPrepender`](Sources/NIOExtras/LengthFieldPrepender.swift) Prepends the number of bytes to outgoing `ByteBuffer`s as a fixed length header. Can be used in a codec pair with the `LengthFieldBasedFrameDecoder`.
-- [`RequestResponseHandler`](Sources/NIOExtras/RequestResponseHandler.swift) Matches a request and a promise with the corresponding response.
-- [`HTTPResponseCompressor`](Sources/NIOHTTPCompression/HTTPResponseCompressor.swift) Compresses the body of every HTTP/1 response message.
-- [`DebugInboundsEventHandler`](Sources/NIOExtras/DebugInboundEventsHandler.swift) Prints out all inbound events that travel through the `ChannelPipeline`.
-- [`DebugOutboundsEventHandler`](Sources/NIOExtras/DebugOutboundEventsHandler.swift) Prints out all outbound events that travel through the `ChannelPipeline`.
-- [`WritePCAPHandler`](Sources/NIOExtras/WritePCAPHandler.swift) A `ChannelHandler` that writes `.pcap` containing the traffic of the `ChannelPipeline` that you can inspect with Wireshark/tcpdump.
-- [`HTTP1ToHTTPClientCodec`](Sources/NIOHTTPTypesHTTP1/HTTP1ToHTTPCodec.swift) A `ChannelHandler` that translates HTTP/1 messages into shared HTTP types for the client side.
-- [`HTTP1ToHTTPServerCodec`](Sources/NIOHTTPTypesHTTP1/HTTP1ToHTTPCodec.swift) A `ChannelHandler` that translates HTTP/1 messages into shared HTTP types for the server side.
-- [`HTTPToHTTP1ClientCodec`](Sources/NIOHTTPTypesHTTP1/HTTPToHTTP1Codec.swift) A `ChannelHandler` that translates shared HTTP types into HTTP/1 messages for the client side for compatibility purposes.
-- [`HTTPToHTTP1ServerCodec`](Sources/NIOHTTPTypesHTTP1/HTTPToHTTP1Codec.swift) A `ChannelHandler` that translates shared HTTP types into HTTP/1 messages for the server side for compatibility purposes.
-- [`HTTP2FramePayloadToHTTPClientCodec`](Sources/NIOHTTPTypesHTTP2/HTTP2ToHTTPCodec.swift) A `ChannelHandler` that translates HTTP/2 concepts into shared HTTP types for the client side.
-- [`HTTP2FramePayloadToHTTPServerCodec`](Sources/NIOHTTPTypesHTTP2/HTTP2ToHTTPCodec.swift) A `ChannelHandler` that translates HTTP/2 concepts into shared HTTP types for the server side.
-- [`HTTPResumableUploadHandler`](Sources/NIOResumableUpload/HTTPResumableUploadHandler.swift) A `ChannelHandler` that translates HTTP resumable uploads to regular uploads.
-- [`HTTPDrippingDownloadHandler`](Sources/NIOHTTPResponsiveness/HTTPDrippingDownloadHandler.swift) A `ChannelHandler` that sends a configurable stream of zeroes to a client.
-- [`HTTPReceiveDiscardHandler`](Sources/NIOHTTPResponsiveness/HTTPReceiveDiscardHandler.swift) A `ChannelHandler` that receives arbitrary bytes from a client and discards them.
+- [`QuiescingHelper`](Sources/NIOExtras/QuiescingHelper.swift): Helps quiesce a server by notifying your code when all previously open connections close.
+- [`LineBasedFrameDecoder`](Sources/NIOExtras/LineBasedFrameDecoder.swift): Splits incoming `ByteBuffer` values on line endings.
+- [`FixedLengthFrameDecoder`](Sources/NIOExtras/FixedLengthFrameDecoder.swift): Splits incoming `ByteBuffer` values into fixed-size chunks.
+- [`LengthFieldBasedFrameDecoder`](Sources/NIOExtras/LengthFieldBasedFrameDecoder.swift): Splits incoming `ByteBuffer` values using a byte count from a fixed-length header in the buffer.
+- [`LengthFieldPrepender`](Sources/NIOExtras/LengthFieldPrepender.swift): Prepends the byte count to outgoing `ByteBuffer` values as a fixed-length header. Pairs with `LengthFieldBasedFrameDecoder`.
+- [`RequestResponseHandler`](Sources/NIOExtras/RequestResponseHandler.swift): Matches each outbound request and promise with its corresponding inbound response.
+- [`HTTPResponseCompressor`](Sources/NIOHTTPCompression/HTTPResponseCompressor.swift): Compresses the body of every HTTP/1 response message.
+- [`DebugInboundEventsHandler`](Sources/NIOExtras/DebugInboundEventsHandler.swift): Logs all inbound events traveling through the `ChannelPipeline`.
+- [`DebugOutboundEventsHandler`](Sources/NIOExtras/DebugOutboundEventsHandler.swift): Logs all outbound events traveling through the `ChannelPipeline`.
+- [`WritePCAPHandler`](Sources/NIOExtras/WritePCAPHandler.swift): Writes `ChannelPipeline` traffic to a `.pcap` file for inspection with Wireshark or `tcpdump`.
+- [`HTTP1ToHTTPClientCodec`](Sources/NIOHTTPTypesHTTP1/HTTP1ToHTTPCodec.swift): Translates HTTP/1 messages into shared HTTP types on the client side.
+- [`HTTP1ToHTTPServerCodec`](Sources/NIOHTTPTypesHTTP1/HTTP1ToHTTPCodec.swift): Translates HTTP/1 messages into shared HTTP types on the server side.
+- [`HTTPToHTTP1ClientCodec`](Sources/NIOHTTPTypesHTTP1/HTTPToHTTP1Codec.swift): Translates shared HTTP types into HTTP/1 messages on the client side.
+- [`HTTPToHTTP1ServerCodec`](Sources/NIOHTTPTypesHTTP1/HTTPToHTTP1Codec.swift): Translates shared HTTP types into HTTP/1 messages on the server side.
+- [`HTTP2FramePayloadToHTTPClientCodec`](Sources/NIOHTTPTypesHTTP2/HTTP2ToHTTPCodec.swift): Translates HTTP/2 frames into shared HTTP types on the client side.
+- [`HTTP2FramePayloadToHTTPServerCodec`](Sources/NIOHTTPTypesHTTP2/HTTP2ToHTTPCodec.swift): Translates HTTP/2 frames into shared HTTP types on the server side.
+- [`HTTPResumableUploadHandler`](Sources/NIOResumableUpload/HTTPResumableUploadHandler.swift): Translates HTTP resumable uploads into standard uploads.
+- [`HTTPDrippingDownloadHandler`](Sources/NIOHTTPResponsiveness/HTTPDrippingDownloadHandler.swift): Sends a configurable stream of zero bytes to a client.
+- [`HTTPReceiveDiscardHandler`](Sources/NIOHTTPResponsiveness/HTTPReceiveDiscardHandler.swift): Receives arbitrary bytes from a client and discards them.

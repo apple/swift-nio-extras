@@ -19,7 +19,7 @@ import NIOHTTP1
 extension StringProtocol {
     /// Test if this string starts with the same unicode scalars as the given string, `prefix`.
     ///
-    /// - note: This will be faster than `String.startsWith` as no unicode normalisations are performed.
+    /// > Note: This is faster than `String.startsWith` because it performs no Unicode normalizations.
     ///
     /// - parameters:
     ///    - prefix: The string to match at the beginning of `self`
@@ -268,7 +268,7 @@ public final class HTTPResponseCompressor: ChannelDuplexHandler, RemovableChanne
     /// Emits all pending buffered writes to the network, optionally compressing the
     /// data. Resets the pending write buffer and promise.
     ///
-    /// Called either when a HTTP end message is received or our flush() method is called.
+    /// Called either when an HTTP end message arrives or `flush()` runs.
     private func emitPendingWrites(context: ChannelHandlerContext) {
         let writesToEmit = pendingResponse.flush(compressor: compressor, allocator: context.channel.allocator)
         var pendingPromise = pendingWritePromise
@@ -302,7 +302,7 @@ public final class HTTPResponseCompressor: ChannelDuplexHandler, RemovableChanne
 @available(*, unavailable)
 extension HTTPResponseCompressor: Sendable {}
 
-/// A buffer object that allows us to keep track of how much of a HTTP response we've seen before
+/// A buffer object that tracks how much of an HTTP response has arrived before
 /// a flush.
 ///
 /// The strategy used in this module is that we want to have as much information as possible before
@@ -360,7 +360,7 @@ private struct PartialHTTPResponse {
 
     /// Flushes the buffered data into its constituent parts.
     ///
-    /// Returns a three-tuple of a HTTP response head, compressed body bytes, and any end that
+    /// Returns a three-tuple of an HTTP response head, compressed body bytes, and any end that
     /// may have been buffered. Each of these types is optional.
     ///
     /// If the head is flushed, it will have had its headers mutated based on whether we had the whole

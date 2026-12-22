@@ -29,7 +29,7 @@ public protocol CertificateReloader: Sendable {
 }
 
 extension TLSConfiguration {
-    /// Errors thrown when creating a ``NIOSSL/TLSConfiguration`` with a ``CertificateReloader``.
+    /// Errors thrown when creating a TLS configuration with a certificate reloader.
     public struct CertificateReloaderError: Error, Hashable, CustomStringConvertible {
         private enum _Backing: CustomStringConvertible {
             case missingCertificateChain
@@ -55,19 +55,21 @@ extension TLSConfiguration {
             self._backing.description
         }
 
-        /// The given ``CertificateReloader`` could not provide a certificate chain with which to create this config.
+        /// The certificate reloader couldn't provide a certificate chain for this configuration.
         public static var missingCertificateChain: Self { .init(backing: .missingCertificateChain) }
 
-        /// The given ``CertificateReloader`` could not provide a private key with which to create this config.
+        /// The certificate reloader couldn't provide a private key for this configuration.
         public static var missingPrivateKey: Self { .init(backing: .missingPrivateKey) }
     }
 
-    /// Create a ``NIOSSL/TLSConfiguration`` for use with server-side contexts, with certificate reloading enabled.
-    /// - Parameter certificateReloader: A ``CertificateReloader`` to watch for certificate and key pair updates.
-    /// - Returns: A ``NIOSSL/TLSConfiguration`` for use with server-side contexts, that reloads the certificate and key
-    /// used in its SSL handshake.
-    /// - Throws: This method will throw if an override isn't present. This may happen if a certificate or private key could not be
-    /// loaded from the given paths.
+    /// Creates a server-side TLS configuration with certificate reloading enabled.
+    ///
+    /// - Parameter certificateReloader: A ``CertificateReloader`` to watch for certificate and key
+    ///   pair updates.
+    /// - Returns: A ``NIOSSL/TLSConfiguration`` for server-side contexts that reloads the
+    ///   certificate and key used in its TLS handshake.
+    /// - Throws: ``CertificateReloaderError`` if the reloader hasn't loaded a certificate chain or
+    ///   private key yet.
     public static func makeServerConfiguration(
         certificateReloader: some CertificateReloader
     ) throws -> Self {
@@ -89,20 +91,22 @@ extension TLSConfiguration {
         return configuration
     }
 
-    /// Create a ``NIOSSL/TLSConfiguration`` for use with server-side contexts that expect to validate a client, with
-    /// certificate reloading enabled. For servers that don't need mTLS, try ``TLSConfiguration/makeServerConfiguration(certificateReloader:)``.
-    /// This configuration is very similar to ``TLSConfiguration/makeServerConfiguration(certificateReloader:)`` but
-    /// adds a `trustRoots` requirement. These roots will be used to validate the certificate presented by the peer. It
-    /// also sets the `certificateVerification` field to `noHostnameVerification`, which enables verification but
-    /// disables any hostname checking, which cannot succeed in a server context.
+    /// Creates a server-side mTLS configuration with certificate reloading and client certificate validation enabled.
+    ///
+    /// For servers that don't need mTLS, use ``TLSConfiguration/makeServerConfiguration(certificateReloader:)``.
+    /// Similar to ``TLSConfiguration/makeServerConfiguration(certificateReloader:)``, this method
+    /// requires `trustRoots` to validate peer certificates and sets `certificateVerification` to
+    /// `noHostnameVerification`, enabling verification without hostname checking (which can't
+    /// succeed on the server side).
     ///
     /// - Parameters:
-    ///  - certificateReloader: A ``CertificateReloader`` to watch for certificate and key pair updates.
-    ///  - trustRoots: The roots used to validate the client certificate.
-    /// - Returns: A ``NIOSSL/TLSConfiguration`` for use with server-side contexts, that reloads the certificate and key
-    ///   used in its SSL handshake.
-    /// - Throws: This method will throw if an override isn't present. This may happen if a certificate or private key
-    ///   could not be loaded from the given paths.
+    ///   - certificateReloader: A ``CertificateReloader`` to watch for certificate and key pair
+    ///     updates.
+    ///   - trustRoots: The trust roots used to validate client certificates.
+    /// - Returns: A ``NIOSSL/TLSConfiguration`` for server-side contexts that reloads the
+    ///   certificate and key used in its TLS handshake.
+    /// - Throws: ``CertificateReloaderError`` if the reloader hasn't loaded a certificate chain or
+    ///   private key yet.
     public static func makeServerConfigurationWithMTLS(
         certificateReloader: some CertificateReloader,
         trustRoots: NIOSSLTrustRoots
@@ -126,12 +130,14 @@ extension TLSConfiguration {
         return configuration
     }
 
-    /// Create a ``NIOSSL/TLSConfiguration`` for use with client-side contexts, with certificate reloading enabled.
-    /// - Parameter certificateReloader: A ``CertificateReloader`` to watch for certificate and key pair updates.
-    /// - Returns: A ``NIOSSL/TLSConfiguration`` for use with client-side contexts, that reloads the certificate and key
-    /// used in its SSL handshake.
-    /// - Throws: This method will throw if an override isn't present. This may happen if a certificate or private key could not be
-    /// loaded from the given paths.
+    /// Creates a client-side TLS configuration with certificate reloading enabled.
+    ///
+    /// - Parameter certificateReloader: A ``CertificateReloader`` to watch for certificate and key
+    ///   pair updates.
+    /// - Returns: A ``NIOSSL/TLSConfiguration`` for client-side contexts that reloads the
+    ///   certificate and key used in its TLS handshake.
+    /// - Throws: ``CertificateReloaderError`` if the reloader hasn't loaded a certificate chain or
+    ///   private key yet.
     public static func makeClientConfiguration(
         certificateReloader: some CertificateReloader
     ) throws -> Self {
@@ -152,7 +158,8 @@ extension TLSConfiguration {
         return configuration
     }
 
-    /// Configure a ``CertificateReloader`` to observe updates for the certificate and key pair used.
+    /// Configures a certificate reloader to observe updates for the certificate and private key pair.
+    ///
     /// - Parameter reloader: A ``CertificateReloader`` to watch for certificate and key pair updates.
     public mutating func setCertificateReloader(_ reloader: some CertificateReloader) {
         self.sslContextCallback = { _, promise in

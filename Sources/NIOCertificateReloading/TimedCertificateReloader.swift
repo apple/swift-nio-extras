@@ -172,7 +172,7 @@ public struct TimedCertificateReloader: CertificateReloader {
         public static func file(path: String) -> Self { Self(_Backing.file(path: path)) }
 
         /// This certificate/key is available in memory, and will be provided by the given closure.
-        /// - Parameter provider: A closure providing the bytes for the given certificate or key. It may throw if, e.g., a
+        /// - Parameter provider: A closure providing the bytes for the given certificate or key. It can throw if, for example, a
         /// certificate or key isn't available.
         /// - Returns: A `Location`.
         public static func memory(provider: @Sendable @escaping () throws -> [UInt8]) -> Self {
@@ -301,37 +301,40 @@ public struct TimedCertificateReloader: CertificateReloader {
         var x509Key: Certificate.PrivateKey
     }
 
-    /// Provides information about a reload.
+    /// Details about a completed certificate and private key reload.
     public struct CertificateChainAndKeyPairReloadDiff: Sendable {
-        /// The certificate chain which was being used prior to this reload. This will be nil if this is the first load.
+        /// The certificate chain used before this reload, or nil on the first load.
         public var previousCertificateChain: [NIOSSLCertificateSource]?
-        /// A swift-certificates representation of the certificate chain which was being used prior to this reload. This will be nil if this is the first load.
+        /// The `swift-certificates` representation of the certificate chain used before this reload, or nil on the first load.
         public var previousX509CertificateChain: [Certificate]?
-        /// The private key which was being used prior to this reload. This will be nil if this is the first load.
+        /// The private key used before this reload, or nil on the first load.
         public var previousPrivateKey: NIOSSLPrivateKeySource?
-        /// A swift-certificates representation of the private key which was being used prior to this reload. This will be nil if this is the first load.
+        /// The `swift-certificates` representation of the private key used before this reload, or nil on the first load.
         public var previousX509PrivateKey: Certificate.PrivateKey?
 
-        /// The certificate chain which has newly been loaded.
+        /// The newly loaded certificate chain.
         public var currentCertificateChain: [NIOSSLCertificateSource]
-        /// A swift-certificates representation of the certificate chain which has newly been loaded.
+        /// The `swift-certificates` representation of the newly loaded certificate chain.
         public var currentX509CertificateChain: [Certificate]
-        /// The private key which has newly been loaded.
+        /// The newly loaded private key.
         public var currentPrivateKey: NIOSSLPrivateKeySource
-        /// A swift-certificates representation of the private key which has newly been loaded.
+        /// The `swift-certificates` representation of the newly loaded private key.
         public var currentX509PrivateKey: Certificate.PrivateKey
 
-        /// Create a new instance.
-        /// - Note: You usually do not need to create instances of this object. However, it may be useful for writing unit tests.
+        /// Creates a reload diff.
+        ///
+        /// > Note: You usually don't need to create instances of this type directly, though it can
+        /// > be useful in unit tests.
+        ///
         /// - Parameters:
-        ///   - previousCertificateChain: The certificate chain which was being used prior to this reload. This will be nil if this is the first load.
-        ///   - previousX509CertificateChain: A swift-certificates representation of the certificate chain which was being used prior to this reload. This will be nil if this is the first load.
-        ///   - previousPrivateKey: The private which was being used prior to this reload.  This will be nil if this is the first load.
-        ///   - previousX509PrivateKey: A swift-certificates representation of the private which was being used prior to this reload.  This will be nil if this is the first load.
-        ///   - currentCertificateChain:  The certificate chain which has newly been loaded.
-        ///   - currentX509CertificateChain:  A swift-certificates representation of the certificate chain which has newly been loaded.
-        ///   - currentPrivateKey: The private key which has newly been loaded.
-        ///   - currentX509PrivateKey: A swift-certificates representation of the private key which has newly been loaded.
+        ///   - previousCertificateChain: The certificate chain used before this reload, or `nil` on the first load.
+        ///   - previousX509CertificateChain: The `swift-certificates` representation of the certificate chain used before this reload, or `nil` on the first load.
+        ///   - previousPrivateKey: The private key used before this reload, or `nil` on the first load.
+        ///   - previousX509PrivateKey: The `swift-certificates` representation of the private key used before this reload, or `nil` on the first load.
+        ///   - currentCertificateChain: The newly loaded certificate chain.
+        ///   - currentX509CertificateChain: The `swift-certificates` representation of the newly loaded certificate chain.
+        ///   - currentPrivateKey: The newly loaded private key.
+        ///   - currentX509PrivateKey: The `swift-certificates` representation of the newly loaded private key.
         public init(
             previousCertificateChain: [NIOSSLCertificateSource]?,
             previousX509CertificateChain: [Certificate]?,
@@ -386,7 +389,7 @@ public struct TimedCertificateReloader: CertificateReloader {
         ///   - refreshInterval: The interval at which attempts to update the certificate and private key should be made.
         ///   - certificateSource: A ``TimedCertificateReloader/CertificateSource``.
         ///   - privateKeySource: A ``TimedCertificateReloader/PrivateKeySource``.
-        ///   - configure: A closure in which you can customise the configuration
+        ///   - configure: A closure in which you can customize the configuration.
         public init(
             refreshInterval: Duration,
             certificateSource: CertificateSource,
@@ -427,12 +430,14 @@ public struct TimedCertificateReloader: CertificateReloader {
         }
     }
 
-    /// Initialize a new ``TimedCertificateReloader``.
-    /// - Important: ``TimedCertificateReloader/sslContextConfigurationOverride`` will return
-    /// `NIOSSLContextConfigurationOverride/noChanges` until ``TimedCertificateReloader/run()`` or
-    /// ``TimedCertificateReloader/reload()`` are called.
+    /// Creates a timed certificate reloader from an interval, certificate source, and private key source.
+    ///
+    /// > Important: ``TimedCertificateReloader/sslContextConfigurationOverride`` returns
+    /// > `NIOSSLContextConfigurationOverride/noChanges` until ``TimedCertificateReloader/run()`` or
+    /// > ``TimedCertificateReloader/reload()`` runs.
+    ///
     /// - Parameters:
-    ///   - refreshInterval: The interval at which attempts to update the certificate and private key should be made.
+    ///   - refreshInterval: The interval between certificate and private key reload attempts.
     ///   - certificateSource: A ``TimedCertificateReloader/CertificateSource``.
     ///   - privateKeySource: A ``TimedCertificateReloader/PrivateKeySource``.
     ///   - logger: An optional logger.
@@ -452,10 +457,12 @@ public struct TimedCertificateReloader: CertificateReloader {
         self.init(configuration: configuration)
     }
 
-    /// Initialize a new ``TimedCertificateReloader``.
-    /// - Important: ``TimedCertificateReloader/sslContextConfigurationOverride`` will return
-    /// `NIOSSLContextConfigurationOverride/noChanges` until ``TimedCertificateReloader/run()`` or
-    /// ``TimedCertificateReloader/reload()`` are called.
+    /// Creates a timed certificate reloader from a configuration object.
+    ///
+    /// > Important: ``TimedCertificateReloader/sslContextConfigurationOverride`` returns
+    /// > `NIOSSLContextConfigurationOverride/noChanges` until ``TimedCertificateReloader/run()`` or
+    /// > ``TimedCertificateReloader/reload()`` runs.
+    ///
     /// - Parameter configuration: Configuration for this reloader.
     public init(
         configuration: Configuration
@@ -469,18 +476,22 @@ public struct TimedCertificateReloader: CertificateReloader {
         self.onCertificateLoadFailed = configuration.onCertificateLoadFailed
     }
 
-    /// Initialize a new ``TimedCertificateReloader``, and attempt to reload the certificate and private key pair from the given
-    /// sources. If the reload fails (because e.g. the paths aren't valid), this method will throw.
-    /// - Important: If this method does not throw, it is guaranteed that
-    /// ``TimedCertificateReloader/sslContextConfigurationOverride`` will contain the configured certificate and
-    /// private key pair, even before the first reload is triggered or ``TimedCertificateReloader/run()`` is called.
+    /// Creates a timed certificate reloader from explicit sources and validates them immediately.
+    ///
+    /// Attempts an initial reload from `certificateSource` and `privateKeySource` and throws if
+    /// loading fails (for example, if the paths aren't valid).
+    ///
+    /// > Important: When this method succeeds,
+    /// > ``TimedCertificateReloader/sslContextConfigurationOverride`` contains the loaded
+    /// > certificate and private key pair before ``TimedCertificateReloader/run()`` starts.
+    ///
     /// - Parameters:
-    ///   - refreshInterval: The interval at which attempts to update the certificate and private key should be made.
+    ///   - refreshInterval: The interval between certificate and private key reload attempts.
     ///   - certificateSource: A ``TimedCertificateReloader/CertificateSource``.
     ///   - privateKeySource: A ``TimedCertificateReloader/PrivateKeySource``.
     ///   - logger: An optional logger.
     /// - Returns: The newly created ``TimedCertificateReloader``.
-    /// - Throws: If either the certificate or private key sources cannot be loaded, an error will be thrown.
+    /// - Throws: An error if either the certificate or private key source can't be loaded.
     public static func makeReloaderValidatingSources(
         refreshInterval: Duration,
         certificateSource: CertificateSource,
@@ -497,14 +508,18 @@ public struct TimedCertificateReloader: CertificateReloader {
         return try makeReloaderValidatingSources(configuration: configuration)
     }
 
-    /// Initialize a new ``TimedCertificateReloader``, and attempt to reload the certificate and private key pair from the given
-    /// sources. If the reload fails (because e.g. the paths aren't valid), this method will throw.
-    /// - Important: If this method does not throw, it is guaranteed that
-    /// ``TimedCertificateReloader/sslContextConfigurationOverride`` will contain the configured certificate and
-    /// private key pair, even before the first reload is triggered or ``TimedCertificateReloader/run()`` is called.
+    /// Creates a timed certificate reloader from a configuration object and validates its sources immediately.
+    ///
+    /// Attempts an initial reload using `configuration` and throws if loading fails (for example,
+    /// if the paths aren't valid).
+    ///
+    /// > Important: When this method succeeds,
+    /// > ``TimedCertificateReloader/sslContextConfigurationOverride`` contains the loaded
+    /// > certificate and private key pair before ``TimedCertificateReloader/run()`` starts.
+    ///
     /// - Parameter configuration: Configuration for the ``TimedCertificateReloader``.
     /// - Returns: The newly created ``TimedCertificateReloader``.
-    /// - Throws: If either the certificate or private key sources cannot be loaded, an error will be thrown.
+    /// - Throws: An error if either the certificate or private key source can't be loaded.
     public static func makeReloaderValidatingSources(
         configuration: Configuration
     ) throws -> Self {
@@ -513,9 +528,9 @@ public struct TimedCertificateReloader: CertificateReloader {
         return reloader
     }
 
-    /// A long-running method to run the ``TimedCertificateReloader`` and start observing updates for the certificate and
-    /// private key pair.
-    /// - Important: You *must* call this method to get certificate and key updates.
+    /// Runs the reload loop and observes updates for the configured certificate and private key pair.
+    ///
+    /// > Important: You *must* call this method to receive certificate and key updates.
     public func run() async throws {
         for try await _ in AsyncTimerSequence.repeating(every: self.refreshInterval).cancelOnGracefulShutdown() {
             do {
