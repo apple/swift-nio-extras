@@ -58,8 +58,8 @@ Find the `swift-nio-extras` version for the SwiftNIO 1 family on the [`nio-extra
 - [`WritePCAPHandler`](Sources/NIOExtras/WritePCAPHandler.swift): Writes `ChannelPipeline` traffic to a `.pcap` file for inspection with Wireshark or `tcpdump`.
 - [`HTTP1ToHTTPClientCodec`](Sources/NIOHTTPTypesHTTP1/HTTP1ToHTTPCodec.swift): Translates HTTP/1 messages into shared HTTP types on the client side.
 - [`HTTP1ToHTTPServerCodec`](Sources/NIOHTTPTypesHTTP1/HTTP1ToHTTPCodec.swift): Translates HTTP/1 messages into shared HTTP types on the server side.
-- [`HTTPToHTTP1ClientCodec`](Sources/NIOHTTPTypesHTTP1/HTTPToHTTP1Codec.swift): Translates shared HTTP types into HTTP/1 messages on the client side.
-- [`HTTPToHTTP1ServerCodec`](Sources/NIOHTTPTypesHTTP1/HTTPToHTTP1Codec.swift): Translates shared HTTP types into HTTP/1 messages on the server side.
+- [`HTTPToHTTP1ClientCodec`](Sources/NIOHTTPTypesHTTP1/HTTPToHTTP1Codec.swift): Translates shared HTTP types into HTTP/1 messages on the client side for compatibility with existing HTTP/1 handlers.
+- [`HTTPToHTTP1ServerCodec`](Sources/NIOHTTPTypesHTTP1/HTTPToHTTP1Codec.swift): Translates shared HTTP types into HTTP/1 messages on the server side for compatibility with existing HTTP/1 handlers.
 - [`HTTP2FramePayloadToHTTPClientCodec`](Sources/NIOHTTPTypesHTTP2/HTTP2ToHTTPCodec.swift): Translates HTTP/2 frames into shared HTTP types on the client side.
 - [`HTTP2FramePayloadToHTTPServerCodec`](Sources/NIOHTTPTypesHTTP2/HTTP2ToHTTPCodec.swift): Translates HTTP/2 frames into shared HTTP types on the server side.
 - [`HTTPResumableUploadHandler`](Sources/NIOResumableUpload/HTTPResumableUploadHandler.swift): Translates HTTP resumable uploads into standard uploads.

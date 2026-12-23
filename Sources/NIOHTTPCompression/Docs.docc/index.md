@@ -8,7 +8,7 @@ Add these channel handlers to your pipeline to compress and decompress HTTP data
 
 The handlers set and respect the `Content-Encoding`, `Content-Length`, and `Accept-Encoding` HTTP headers.
 
-Compression works best when you write enough data between flushes. Because compression runs on the event loop thread, heavy workloads can affect event loop latency.
+Compression works best when you write enough data between flushes. Because compression and decompression run on the event loop thread, heavy workloads can affect event loop latency.
 
 ## Topics
 

@@ -23,8 +23,10 @@ import NIOCore
 ///
 /// This handler ignores [ONC RPC](https://datatracker.ietf.org/doc/html/rfc5531) credentials and
 /// verifiers, always replies with `AUTH_NONE`, and allows every call. Because NFSv3 traditionally
-/// trusts client-supplied UNIX user and group IDs, skipping credential verification doesn’t reduce
-/// transport security, though this handler can’t enforce UNIX permission checks based on those IDs.
+/// trusts client-supplied UNIX user and group IDs without cryptographic proof, ignoring them
+/// doesn’t weaken authentication security. However, clients may still rely on the server to enforce
+/// UNIX permission checks using those IDs, which this handler doesn’t support — use a different
+/// handler if you need UNIX user or group access control.
 public final class NFS3FileSystemNoAuthHandler<FS: NFS3FileSystemNoAuth>: ChannelDuplexHandler, NFS3FileSystemResponder
 {
     public typealias OutboundIn = Never

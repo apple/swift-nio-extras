@@ -68,8 +68,9 @@ extension TLSConfiguration {
     ///   pair updates.
     /// - Returns: A ``NIOSSL/TLSConfiguration`` for server-side contexts that reloads the
     ///   certificate and key used in its TLS handshake.
-    /// - Throws: ``CertificateReloaderError`` if the reloader hasn't loaded a certificate chain or
-    ///   private key yet.
+    /// - Throws: ``CertificateReloaderError`` if the reloader doesn't have a certificate chain or
+    ///   private key available — for example, if it hasn't completed an initial load yet or
+    ///   couldn't load them from the configured sources.
     public static func makeServerConfiguration(
         certificateReloader: some CertificateReloader
     ) throws -> Self {
@@ -105,8 +106,9 @@ extension TLSConfiguration {
     ///   - trustRoots: The trust roots used to validate client certificates.
     /// - Returns: A ``NIOSSL/TLSConfiguration`` for server-side contexts that reloads the
     ///   certificate and key used in its TLS handshake.
-    /// - Throws: ``CertificateReloaderError`` if the reloader hasn't loaded a certificate chain or
-    ///   private key yet.
+    /// - Throws: ``CertificateReloaderError`` if the reloader doesn't have a certificate chain or
+    ///   private key available — for example, if it hasn't completed an initial load yet or
+    ///   couldn't load them from the configured sources.
     public static func makeServerConfigurationWithMTLS(
         certificateReloader: some CertificateReloader,
         trustRoots: NIOSSLTrustRoots
@@ -136,8 +138,9 @@ extension TLSConfiguration {
     ///   pair updates.
     /// - Returns: A ``NIOSSL/TLSConfiguration`` for client-side contexts that reloads the
     ///   certificate and key used in its TLS handshake.
-    /// - Throws: ``CertificateReloaderError`` if the reloader hasn't loaded a certificate chain or
-    ///   private key yet.
+    /// - Throws: ``CertificateReloaderError`` if the reloader doesn't have a certificate chain or
+    ///   private key available — for example, if it hasn't completed an initial load yet or
+    ///   couldn't load them from the configured sources.
     public static func makeClientConfiguration(
         certificateReloader: some CertificateReloader
     ) throws -> Self {
