@@ -34,8 +34,15 @@ To simplify server shutdown, ``ServerQuiescingHelper`` tracks all child channels
 - ``NIOExtrasError``
 
 ### Channel pipeline aids
+
 - ``ServerQuiescingHelper``
 - ``RequestResponseHandler``
+- ``NIORequestIsolatedResponseHandler``
+- ``NIORequestResponseWithIDHandler``
+- ``NIORequestIsolatedResponseWithIDHandler``
+- ``NIORequestIdentifiable``
+- ``NIOHTTP1ProxyConnectHandler``
 
 ### Data types
+
 - ``NIOLengthFieldBitLength``
