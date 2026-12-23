@@ -15,7 +15,12 @@
 import NIOCore
 
 // MARK: - Null
+
+/// A Mount version 3 null call used to verify server reachability.
+///
+/// Corresponds to the `MOUNTPROC3_NULL` procedure in [RFC 1813, Appendix I](https://www.rfc-editor.org/rfc/rfc1813#appendix-I).
 public struct MountCallNull: Hashable & Sendable {
+    /// Creates a Mount null call.
     public init() {}
 }
 

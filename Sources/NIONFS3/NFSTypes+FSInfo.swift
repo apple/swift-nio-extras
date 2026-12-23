@@ -15,36 +15,64 @@
 import NIOCore
 
 // MARK: - FSInfo
+
+/// An NFSv3 file system info call querying static capabilities and transfer limits.
+///
+/// Corresponds to `NFSPROC3_FSINFO` in [RFC 1813, Section 3.3.19](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.19).
 public struct NFS3CallFSInfo: Hashable & Sendable {
+    /// Creates a file system info call for the given file handle.
     public init(fsroot: NFS3FileHandle) {
         self.fsroot = fsroot
     }
 
+    /// The file handle of an object in the target file system, typically the root.
     public var fsroot: NFS3FileHandle
 }
 
+/// An NFSv3 file system info reply containing static capabilities or an error status.
+///
+/// Corresponds to the `NFSPROC3_FSINFO` reply in [RFC 1813, Section 3.3.19](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.19).
 public struct NFS3ReplyFSInfo: Hashable & Sendable {
+    /// Creates a file system info reply with the given result.
     public init(result: NFS3Result<NFS3ReplyFSInfo.Okay, NFS3ReplyFSInfo.Fail>) {
         self.result = result
     }
 
+    /// Capability flags reported by an NFSv3 file system.
     public struct Properties: OptionSet & Hashable & Sendable {
         public typealias RawValue = UInt32
 
+        /// The raw bitmask of file system properties.
         public var rawValue: RawValue
 
+        /// Creates a properties option set from a raw bitmask.
         public init(rawValue: RawValue) {
             self.rawValue = rawValue
         }
 
+        /// The file system supports hard links.
+        ///
+        /// Corresponds to `FSF3_LINK` in RFC 1813.
         public static let supportsHardlinks: Self = .init(rawValue: (1 << 0))
+        /// The file system supports symbolic links.
+        ///
+        /// Corresponds to `FSF3_SYMLINK` in RFC 1813.
         public static let supportsSoftlinks: Self = .init(rawValue: (1 << 1))
+        /// Path configuration returns identical results for all objects in the file system.
+        ///
+        /// Corresponds to `FSF3_HOMOGENEOUS` in RFC 1813.
         public static let isHomogenous: Self = .init(rawValue: (1 << 2))
+        /// The server can set file timestamps when updating attributes.
+        ///
+        /// Corresponds to `FSF3_CANSETTIME` in RFC 1813.
         public static let canSetTime: Self = .init(rawValue: (1 << 3))
+        /// The default set of properties enabling all standard capabilities.
         public static let `default`: Self = [.supportsSoftlinks, .supportsHardlinks, .isHomogenous, .canSetTime]
     }
 
+    /// The payload of a successful file system info reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful file system info payload.
         public init(
             attributes: NFS3FileAttr?,
             rtmax: UInt32,
@@ -71,27 +99,42 @@ public struct NFS3ReplyFSInfo: Hashable & Sendable {
             self.properties = properties
         }
 
+        /// Optional post-operation attributes of the target object.
         public var attributes: NFS3FileAttr?
+        /// Maximum read transfer size in bytes.
         public var rtmax: UInt32
+        /// Preferred read transfer size in bytes.
         public var rtpref: UInt32
+        /// Suggested multiple for read request sizes.
         public var rtmult: UInt32
+        /// Maximum write transfer size in bytes.
         public var wtmax: UInt32
+        /// Preferred write transfer size in bytes.
         public var wtpref: UInt32
+        /// Suggested multiple for write request sizes.
         public var wtmult: UInt32
+        /// Preferred directory read transfer size in bytes.
         public var dtpref: UInt32
+        /// Maximum file size supported by the file system.
         public var maxFileSize: NFS3Size
+        /// Server time granularity.
         public var timeDelta: NFS3Time
+        /// File system capability flags.
         public var properties: Properties = .default
     }
 
+    /// The payload of a failed file system info reply.
     public struct Fail: Hashable & Sendable {
+        /// Creates a failed file system info payload.
         public init(attributes: NFS3FileAttr?) {
             self.attributes = attributes
         }
 
+        /// Optional post-operation attributes of the target object.
         public var attributes: NFS3FileAttr?
     }
 
+    /// The outcome of the file system info procedure.
     public var result: NFS3Result<Okay, Fail>
 }
 

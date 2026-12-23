@@ -15,14 +15,21 @@
 import NIOCore
 
 // MARK: - Setattr
+
+/// An NFSv3 set-attributes call updating attributes of a file system object.
+///
+/// Corresponds to `NFSPROC3_SETATTR` in [RFC 1813, Section 3.3.2](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.2).
 public struct NFS3CallSetattr: Hashable & Sendable {
+    /// Creates a set-attributes call for the given object and new attributes.
     public init(object: NFS3FileHandle, newAttributes: NFS3CallSetattr.Attributes, guard: NFS3Time? = nil) {
         self.object = object
         self.newAttributes = newAttributes
         self.guard = `guard`
     }
 
+    /// The optional set of attributes to modify.
     public struct Attributes: Hashable & Sendable {
+        /// Creates a set of attribute updates.
         public init(
             mode: NFS3FileMode? = nil,
             uid: NFS3UID? = nil,
@@ -39,40 +46,62 @@ public struct NFS3CallSetattr: Hashable & Sendable {
             self.mtime = mtime
         }
 
+        /// The new file permission mode, if changing.
         public var mode: NFS3FileMode?
+        /// The new owner user ID, if changing.
         public var uid: NFS3UID?
+        /// The new owner group ID, if changing.
         public var gid: NFS3GID?
+        /// The new file size in bytes, if changing.
         public var size: NFS3Size?
+        /// The new last-access timestamp, if changing.
         public var atime: NFS3Time?
+        /// The new last-modification timestamp, if changing.
         public var mtime: NFS3Time?
 
     }
+    /// The file handle of the object to update.
     public var object: NFS3FileHandle
+    /// The attributes to apply to the object.
     public var newAttributes: Attributes
+    /// An optional change-time guard that prevents conflicting attribute updates.
+    ///
+    /// When provided, the server applies the update only if the object’s current `ctime` matches.
     public var `guard`: NFS3Time?
 }
 
+/// An NFSv3 set-attributes reply containing weak cache consistency data or an error status.
+///
+/// Corresponds to the `NFSPROC3_SETATTR` reply in [RFC 1813, Section 3.3.2](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.2).
 public struct NFS3ReplySetattr: Hashable & Sendable {
+    /// Creates a set-attributes reply with the given result.
     public init(result: NFS3Result<NFS3ReplySetattr.Okay, NFS3ReplySetattr.Fail>) {
         self.result = result
     }
 
+    /// The payload of a successful set-attributes reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful set-attributes payload.
         public init(wcc: NFS3WeakCacheConsistencyData) {
             self.wcc = wcc
         }
 
+        /// Weak cache consistency data for the updated object.
         public var wcc: NFS3WeakCacheConsistencyData
     }
 
+    /// The payload of a failed set-attributes reply.
     public struct Fail: Hashable & Sendable {
+        /// Creates a failed set-attributes payload.
         public init(wcc: NFS3WeakCacheConsistencyData) {
             self.wcc = wcc
         }
 
+        /// Weak cache consistency data for the target object.
         public var wcc: NFS3WeakCacheConsistencyData
     }
 
+    /// The outcome of the set-attributes procedure.
     public var result: NFS3Result<Okay, Fail>
 }
 

@@ -14,17 +14,17 @@
 
 import NIOCore
 
-/// `ChannelHandler` which implements NFS calls & replies the user implements as a `NFS3FileSystemNoAuth`.
+/// A channel handler that dispatches decoded NFSv3 calls to a file system without authentication.
 ///
-/// `NFS3FileSystemNoAuthHandler` is an all-in-one SwiftNIO `ChannelHandler` that implements an NFS3 server. Every call
-/// it receives will be forwarded to the user-provided `FS` file system implementation.
+/// `NFS3FileSystemNoAuthHandler` forwards each inbound ``RPCNFS3Call`` to the provided
+/// ``NFS3FileSystemNoAuth`` implementation and writes the resulting ``RPCNFS3Reply`` back through
+/// the pipeline. Pair it with ``NFS3CallDecoder`` and ``NFS3ReplyEncoder``, or use
+/// ``NFS3FileSystemServerHandler`` for an all-in-one byte-level handler.
 ///
-/// `NFS3FileSystemNoAuthHandler` ignores any [SUN RPC](https://datatracker.ietf.org/doc/html/rfc5531) credentials /
-/// verifiers and always replies with `AUTH_NONE`. If you need to implement access control via UNIX user/group, this
-/// handler will not be enough. It assumes that every call is allowed. Please note that this is not a security risk
-/// because NFS3 traditionally just trusts the UNIX uid/gid that the client provided. So there's no security value
-/// added by verifying them. However, the client can rely on the server to check UNIX permissions (while trusting
-/// the uid/gid) which cannot be done with this handler.
+/// This handler ignores [ONC RPC](https://datatracker.ietf.org/doc/html/rfc5531) credentials and
+/// verifiers, always replies with `AUTH_NONE`, and allows every call. Because NFSv3 traditionally
+/// trusts client-supplied UNIX user and group IDs, skipping credential verification doesn’t reduce
+/// transport security, though this handler can’t enforce UNIX permission checks based on those IDs.
 public final class NFS3FileSystemNoAuthHandler<FS: NFS3FileSystemNoAuth>: ChannelDuplexHandler, NFS3FileSystemResponder
 {
     public typealias OutboundIn = Never
@@ -44,6 +44,9 @@ public final class NFS3FileSystemNoAuthHandler<FS: NFS3FileSystemNoAuth>: Channe
     private var invoker: NFS3FileSystemInvoker<FS, NFS3FileSystemNoAuthHandler<FS>>?
     private var context: ChannelHandlerContext? = nil
 
+    /// Creates a handler backed by the given file system.
+    ///
+    /// - Parameter fs: The file system implementation that handles incoming NFSv3 calls.
     public init(_ fs: FS) {
         self.filesystem = fs
     }

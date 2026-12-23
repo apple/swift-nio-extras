@@ -15,7 +15,12 @@
 import NIOCore
 
 // MARK: - Null
+
+/// An NFSv3 null call used to verify server reachability.
+///
+/// Corresponds to `NFSPROC3_NULL` in [RFC 1813, Section 3.3.0](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.0).
 public struct NFS3CallNull: Hashable & Sendable {
+    /// Creates an NFSv3 null call.
     public init() {}
 }
 

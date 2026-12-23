@@ -14,9 +14,11 @@
 
 import NIOCore
 
+/// A decoder that parses RPC-framed NFSv3 and Mount procedure calls from a byte buffer.
 public struct NFS3CallDecoder: NIOSingleStepByteToMessageDecoder, Sendable {
     public typealias InboundOut = RPCNFS3Call
 
+    /// Creates a new call decoder.
     public init() {}
 
     public mutating func decode(buffer: inout ByteBuffer) throws -> RPCNFS3Call? {

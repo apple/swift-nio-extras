@@ -14,6 +14,11 @@
 
 import NIOCore
 
+/// A decoder that matches inbound RPC replies to outbound NFSv3 calls and decodes them.
+///
+/// Because ONC RPC replies don’t repeat the program and procedure numbers on the wire, this decoder
+/// observes outbound ``RPCNFS3Call`` messages to track each transaction ID (`xid`) and decode the
+/// corresponding inbound ``RPCNFS3Reply``.
 public struct NFS3ReplyDecoder: WriteObservingByteToMessageDecoder {
     public typealias OutboundIn = RPCNFS3Call
     public typealias InboundOut = RPCNFS3Reply
@@ -21,12 +26,13 @@ public struct NFS3ReplyDecoder: WriteObservingByteToMessageDecoder {
     private var procedures: [UInt32: RPCNFS3ProcedureID]
     private let allowDuplicateReplies: Bool
 
-    /// Initialize the `NFS3ReplyDecoder`.
+    /// Creates a new reply decoder.
     ///
     /// - Parameters:
-    ///   - prepopulatedProcecedures: For testing and other more obscure purposes it might be useful to pre-seed the
-    ///                               decoder with some RPC numbers and their respective type.
-    ///   - allowDuplicateReplies: Whether to fail when receiving more than one response for a given call.
+    ///   - prepopulatedProcecedures: Optional transaction IDs and procedure identifiers to pre-seed
+    ///     the decoder, useful for testing.
+    ///   - allowDuplicateReplies: A Boolean value that indicates whether to accept multiple replies
+    ///     for the same transaction ID instead of throwing an error.
     public init(
         prepopulatedProcecedures: [UInt32: RPCNFS3ProcedureID]? = nil,
         allowDuplicateReplies: Bool = false

@@ -15,39 +15,58 @@
 import NIOCore
 
 // MARK: - Access
+
+/// An NFSv3 access call checking access permissions for a file system object.
+///
+/// Corresponds to `NFSPROC3_ACCESS` in [RFC 1813, Section 3.3.4](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.4).
 public struct NFS3CallAccess: Hashable & Sendable {
+    /// Creates an access call for the given object and requested permissions.
     public init(object: NFS3FileHandle, access: NFS3Access) {
         self.object = object
         self.access = access
     }
 
+    /// The file handle of the object to check.
     public var object: NFS3FileHandle
+    /// The set of access permissions being requested.
     public var access: NFS3Access
 }
 
+/// An NFSv3 access reply containing the granted permissions or an error status.
+///
+/// Corresponds to the `NFSPROC3_ACCESS` reply in [RFC 1813, Section 3.3.4](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.4).
 public struct NFS3ReplyAccess: Hashable & Sendable {
+    /// Creates an access reply with the given result.
     public init(result: NFS3Result<NFS3ReplyAccess.Okay, NFS3ReplyAccess.Fail>) {
         self.result = result
     }
 
+    /// The payload of a successful access reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful access payload.
         public init(dirAttributes: NFS3FileAttr?, access: NFS3Access) {
             self.dirAttributes = dirAttributes
             self.access = access
         }
 
+        /// Optional post-operation attributes of the target object.
         public var dirAttributes: NFS3FileAttr?
+        /// The subset of requested permissions granted by the server.
         public var access: NFS3Access
     }
 
+    /// The payload of a failed access reply.
     public struct Fail: Hashable & Sendable {
+        /// Creates a failed access payload.
         public init(dirAttributes: NFS3FileAttr?) {
             self.dirAttributes = dirAttributes
         }
 
+        /// Optional post-operation attributes of the target object.
         public var dirAttributes: NFS3FileAttr?
     }
 
+    /// The outcome of the access procedure.
     public var result: NFS3Result<Okay, Fail>
 }
 

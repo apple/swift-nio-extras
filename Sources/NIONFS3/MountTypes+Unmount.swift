@@ -15,15 +15,23 @@
 import NIOCore
 
 // MARK: - Unmount
+
+/// A Mount version 3 unmount call notifying the server that a client has unmounted a path.
+///
+/// Corresponds to the `MOUNTPROC3_UMNT` procedure in [RFC 1813, Appendix I](https://www.rfc-editor.org/rfc/rfc1813#appendix-I).
 public struct MountCallUnmount: Hashable & Sendable {
+    /// Creates an unmount call for the given directory path.
     public init(dirPath: String) {
         self.dirPath = dirPath
     }
 
+    /// The directory path being unmounted.
     public var dirPath: String
 }
 
+/// A Mount version 3 unmount reply acknowledging an unmount call.
 public struct MountReplyUnmount: Hashable & Sendable {
+    /// Creates an unmount reply.
     public init() {}
 }
 

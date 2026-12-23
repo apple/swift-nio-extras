@@ -15,20 +15,32 @@
 import NIOCore
 
 // MARK: - PathConf
+
+/// An NFSv3 path configuration call querying POSIX path properties for an object.
+///
+/// Corresponds to `NFSPROC3_PATHCONF` in [RFC 1813, Section 3.3.20](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.20).
 public struct NFS3CallPathConf: Hashable & Sendable {
+    /// Creates a path configuration call for the given file handle.
     public init(object: NFS3FileHandle) {
         self.object = object
     }
 
+    /// The file handle of the target object.
     public var object: NFS3FileHandle
 }
 
+/// An NFSv3 path configuration reply containing POSIX path properties or an error status.
+///
+/// Corresponds to the `NFSPROC3_PATHCONF` reply in [RFC 1813, Section 3.3.20](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.20).
 public struct NFS3ReplyPathConf: Hashable & Sendable {
+    /// Creates a path configuration reply with the given result.
     public init(result: NFS3Result<NFS3ReplyPathConf.Okay, NFS3ReplyPathConf.Fail>) {
         self.result = result
     }
 
+    /// The payload of a successful path configuration reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful path configuration payload.
         public init(
             attributes: NFS3FileAttr?,
             linkMax: UInt32,
@@ -47,23 +59,36 @@ public struct NFS3ReplyPathConf: Hashable & Sendable {
             self.casePreserving = casePreserving
         }
 
+        /// Optional post-operation attributes of the target object.
         public var attributes: NFS3FileAttr?
+        /// Maximum number of hard links to an object.
         public var linkMax: UInt32
+        /// Maximum length of a file name component in bytes.
         public var nameMax: UInt32
+        /// A Boolean value that indicates whether the server rejects overly long file names instead of truncating them.
+        ///
+        /// When `true`, names longer than ``nameMax`` fail with an error rather than being truncated.
         public var noTrunc: NFS3Bool
+        /// A Boolean value that indicates whether changing file ownership is restricted to privileged callers.
         public var chownRestricted: NFS3Bool
+        /// A Boolean value that indicates whether file name comparisons are case-insensitive.
         public var caseInsensitive: NFS3Bool
+        /// A Boolean value that indicates whether the server preserves file name casing.
         public var casePreserving: NFS3Bool
     }
 
+    /// The payload of a failed path configuration reply.
     public struct Fail: Hashable & Sendable {
+        /// Creates a failed path configuration payload.
         public init(attributes: NFS3FileAttr?) {
             self.attributes = attributes
         }
 
+        /// Optional post-operation attributes of the target object.
         public var attributes: NFS3FileAttr?
     }
 
+    /// The outcome of the path configuration procedure.
     public var result: NFS3Result<Okay, Fail>
 }
 

@@ -15,29 +15,45 @@
 import NIOCore
 
 // MARK: - Mount
+
+/// A Mount version 3 mount call requesting a file handle for an exported directory path.
+///
+/// Corresponds to the `MOUNTPROC3_MNT` procedure in [RFC 1813, Appendix I](https://www.rfc-editor.org/rfc/rfc1813#appendix-I).
 public struct MountCallMount: Hashable & Sendable {
+    /// Creates a mount call for the given directory path.
     public init(dirPath: String) {
         self.dirPath = dirPath
     }
 
+    /// The exported directory path to mount.
     public var dirPath: String
 }
 
+/// A Mount version 3 mount reply containing the root file handle or an error status.
+///
+/// Corresponds to the `MOUNTPROC3_MNT` reply in [RFC 1813, Appendix I](https://www.rfc-editor.org/rfc/rfc1813#appendix-I).
 public struct MountReplyMount: Hashable & Sendable {
+    /// Creates a mount reply with the given result.
     public init(result: NFS3Result<MountReplyMount.Okay, NFS3Nothing>) {
         self.result = result
     }
 
+    /// The payload of a successful mount reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful mount payload.
         public init(fileHandle: NFS3FileHandle, authFlavors: [RPCAuthFlavor] = [.unix]) {
             self.fileHandle = fileHandle
             self.authFlavors = authFlavors
         }
 
+        /// The root file handle for the mounted directory.
         public var fileHandle: NFS3FileHandle
+
+        /// The RPC authentication flavors supported for the mounted export.
         public var authFlavors: [RPCAuthFlavor] = [.unix]
     }
 
+    /// The outcome of the mount procedure.
     public var result: NFS3Result<Okay, NFS3Nothing>
 }
 

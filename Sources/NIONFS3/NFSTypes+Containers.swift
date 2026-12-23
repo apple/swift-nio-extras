@@ -14,8 +14,14 @@
 
 import NIOCore
 
+/// An ONC RPC program and procedure number pair identifying an NFSv3 or Mount operation.
 public struct RPCNFS3ProcedureID: Hashable & Sendable {
+    /// The ONC RPC program number.
+    ///
+    /// For example, `100003` identifies NFS and `100005` identifies Mount.
     public internal(set) var program: UInt32
+
+    /// The procedure number within the program.
     public internal(set) var procedure: UInt32
 
     public static let mountNull: Self = .init(program: 100005, procedure: 0)
@@ -55,6 +61,7 @@ public struct RPCNFS3ProcedureID: Hashable & Sendable {
 }
 
 extension RPCNFS3ProcedureID {
+    /// Creates a procedure identifier matching the given NFSv3 or Mount reply.
     public init(_ nfsReply: NFS3Reply) {
         switch nfsReply {
         case .mountNull:
@@ -94,6 +101,7 @@ extension RPCNFS3ProcedureID {
     }
 }
 
+/// An NFSv3 or Mount procedure call payload.
 public enum NFS3Call: Hashable & Sendable {
     case mountNull(MountCallNull)
     case mount(MountCallMount)
@@ -114,6 +122,7 @@ public enum NFS3Call: Hashable & Sendable {
     case _PLEASE_DO_NOT_EXHAUSTIVELY_MATCH_THIS_ENUM_NEW_CASES_MIGHT_BE_ADDED_IN_THE_FUTURE
 }
 
+/// An NFSv3 or Mount procedure reply payload.
 public enum NFS3Reply: Hashable & Sendable {
     case mountNull
     case mount(MountReplyMount)
@@ -134,6 +143,7 @@ public enum NFS3Reply: Hashable & Sendable {
     case _PLEASE_DO_NOT_EXHAUSTIVELY_MATCH_THIS_ENUM_NEW_CASES_MIGHT_BE_ADDED_IN_THE_FUTURE
 }
 
+/// Errors thrown while decoding or dispatching NFSv3 and Mount protocol messages.
 public enum NFS3Error: Error {
     case wrongMessageType(RPCMessage)
     case unknownProgramOrProcedure(RPCMessage)

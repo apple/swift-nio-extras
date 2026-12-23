@@ -15,7 +15,12 @@
 import NIOCore
 
 // MARK: - ReadDirPlus
+
+/// An NFSv3 extended directory-read call requesting entries along with their file handles and attributes.
+///
+/// Corresponds to `NFSPROC3_READDIRPLUS` in [RFC 1813, Section 3.3.17](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.17).
 public struct NFS3CallReadDirPlus: Hashable & Sendable {
+    /// Creates an extended directory-read call.
     public init(
         fileHandle: NFS3FileHandle,
         cookie: NFS3Cookie,
@@ -30,19 +35,34 @@ public struct NFS3CallReadDirPlus: Hashable & Sendable {
         self.maxCount = maxCount
     }
 
+    /// The file handle of the directory to read.
     public var fileHandle: NFS3FileHandle
+    /// An opaque position marker indicating where to start reading entries.
+    ///
+    /// Pass `0` to start from the beginning of the directory.
     public var cookie: NFS3Cookie
+    /// The directory cookie verifier returned by a previous extended directory-read call.
+    ///
+    /// Pass `0` on the initial call.
     public var cookieVerifier: NFS3CookieVerifier
+    /// The maximum number of bytes of directory name and cookie information to return.
     public var dirCount: NFS3Count
+    /// The maximum total size in bytes of the reply, including handles and attributes.
     public var maxCount: NFS3Count
 }
 
+/// An NFSv3 extended directory-read reply containing entries with optional handles and attributes, or an error status.
+///
+/// Corresponds to the `NFSPROC3_READDIRPLUS` reply in [RFC 1813, Section 3.3.17](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.17).
 public struct NFS3ReplyReadDirPlus: Hashable & Sendable {
+    /// Creates an extended directory-read reply with the given result.
     public init(result: NFS3Result<NFS3ReplyReadDirPlus.Okay, NFS3ReplyReadDirPlus.Fail>) {
         self.result = result
     }
 
+    /// A single directory entry with optional attributes and file handle.
     public struct Entry: Hashable & Sendable {
+        /// Creates an extended directory entry.
         public init(
             fileID: NFS3FileID,
             fileName: String,
@@ -57,14 +77,21 @@ public struct NFS3ReplyReadDirPlus: Hashable & Sendable {
             self.nameHandle = nameHandle
         }
 
+        /// The file identifier (inode number) of the entry.
         public var fileID: NFS3FileID
+        /// The name of the entry within the directory.
         public var fileName: String
+        /// The opaque cookie used to resume reading after this entry.
         public var cookie: NFS3Cookie
+        /// Optional attributes of the entry.
         public var nameAttributes: NFS3FileAttr?
+        /// Optional file handle of the entry.
         public var nameHandle: NFS3FileHandle?
     }
 
+    /// The payload of a successful extended directory-read reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful extended directory-read payload.
         public init(
             dirAttributes: NFS3FileAttr? = nil,
             cookieVerifier: NFS3CookieVerifier,
@@ -77,20 +104,28 @@ public struct NFS3ReplyReadDirPlus: Hashable & Sendable {
             self.eof = eof
         }
 
+        /// Optional post-operation attributes of the directory.
         public var dirAttributes: NFS3FileAttr?
+        /// The opaque verifier associated with the returned directory cookies.
         public var cookieVerifier: NFS3CookieVerifier
+        /// The extended directory entries returned in this reply.
         public var entries: [Entry]
+        /// A Boolean value that indicates whether no more entries remain in the directory.
         public var eof: NFS3Bool
     }
 
+    /// The payload of a failed extended directory-read reply.
     public struct Fail: Hashable & Sendable {
+        /// Creates a failed extended directory-read payload.
         public init(dirAttributes: NFS3FileAttr? = nil) {
             self.dirAttributes = dirAttributes
         }
 
+        /// Optional post-operation attributes of the directory.
         public var dirAttributes: NFS3FileAttr?
     }
 
+    /// The outcome of the extended directory-read procedure.
     public var result: NFS3Result<Okay, Fail>
 }
 

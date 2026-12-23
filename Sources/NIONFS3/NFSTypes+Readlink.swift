@@ -15,37 +15,55 @@
 import NIOCore
 
 // MARK: - Readlink
+
+/// An NFSv3 read-link call reading the target path of a symbolic link.
+///
+/// Corresponds to `NFSPROC3_READLINK` in [RFC 1813, Section 3.3.5](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.5).
 public struct NFS3CallReadlink: Hashable & Sendable {
+    /// Creates a read-link call for the given symbolic link handle.
     public init(symlink: NFS3FileHandle) {
         self.symlink = symlink
     }
 
+    /// The file handle of the symbolic link to read.
     public var symlink: NFS3FileHandle
 }
 
+/// An NFSv3 read-link reply containing the symbolic link target path or an error status.
+///
+/// Corresponds to the `NFSPROC3_READLINK` reply in [RFC 1813, Section 3.3.5](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.5).
 public struct NFS3ReplyReadlink: Hashable & Sendable {
+    /// Creates a read-link reply with the given result.
     public init(result: NFS3Result<NFS3ReplyReadlink.Okay, NFS3ReplyReadlink.Fail>) {
         self.result = result
     }
 
+    /// The payload of a successful read-link reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful read-link payload.
         public init(symlinkAttributes: NFS3FileAttr? = nil, target: String) {
             self.symlinkAttributes = symlinkAttributes
             self.target = target
         }
 
+        /// Optional post-operation attributes of the symbolic link.
         public var symlinkAttributes: NFS3FileAttr?
+        /// The target path stored in the symbolic link.
         public var target: String
     }
 
+    /// The payload of a failed read-link reply.
     public struct Fail: Hashable & Sendable {
+        /// Creates a failed read-link payload.
         public init(symlinkAttributes: NFS3FileAttr? = nil) {
             self.symlinkAttributes = symlinkAttributes
         }
 
+        /// Optional post-operation attributes of the symbolic link.
         public var symlinkAttributes: NFS3FileAttr?
     }
 
+    /// The outcome of the read-link procedure.
     public var result: NFS3Result<Okay, Fail>
 }
 

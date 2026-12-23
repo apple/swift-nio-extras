@@ -15,24 +15,38 @@
 import NIOCore
 
 // MARK: - Read
+
+/// An NFSv3 read call requesting bytes from a regular file.
+///
+/// Corresponds to `NFSPROC3_READ` in [RFC 1813, Section 3.3.6](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.6).
 public struct NFS3CallRead: Hashable & Sendable {
+    /// Creates a read call for the given file handle, byte offset, and byte count.
     public init(fileHandle: NFS3FileHandle, offset: NFS3Offset, count: NFS3Count) {
         self.fileHandle = fileHandle
         self.offset = offset
         self.count = count
     }
 
+    /// The file handle of the regular file to read.
     public var fileHandle: NFS3FileHandle
+    /// The starting byte offset within the file.
     public var offset: NFS3Offset
+    /// The maximum number of bytes to read.
     public var count: NFS3Count
 }
 
+/// An NFSv3 read reply containing the read bytes or an error status.
+///
+/// Corresponds to the `NFSPROC3_READ` reply in [RFC 1813, Section 3.3.6](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.6).
 public struct NFS3ReplyRead: Hashable & Sendable {
+    /// Creates a read reply with the given result.
     public init(result: NFS3Result<NFS3ReplyRead.Okay, NFS3ReplyRead.Fail>) {
         self.result = result
     }
 
+    /// The payload of a successful read reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful read payload.
         public init(attributes: NFS3FileAttr? = nil, count: NFS3Count, eof: NFS3Bool, data: ByteBuffer) {
             self.attributes = attributes
             self.count = count
@@ -40,20 +54,28 @@ public struct NFS3ReplyRead: Hashable & Sendable {
             self.data = data
         }
 
+        /// Optional post-operation attributes of the file.
         public var attributes: NFS3FileAttr?
+        /// The number of bytes returned in the data buffer.
         public var count: NFS3Count
+        /// A Boolean value that indicates whether the read reached the end of the file.
         public var eof: NFS3Bool
+        /// The bytes read from the file.
         public var data: ByteBuffer
     }
 
+    /// The payload of a failed read reply.
     public struct Fail: Hashable & Sendable {
+        /// Creates a failed read payload.
         public init(attributes: NFS3FileAttr? = nil) {
             self.attributes = attributes
         }
 
+        /// Optional post-operation attributes of the file.
         public var attributes: NFS3FileAttr?
     }
 
+    /// The outcome of the read procedure.
     public var result: NFS3Result<Okay, Fail>
 }
 

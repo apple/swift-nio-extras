@@ -14,6 +14,10 @@
 
 import NIOCore
 
+/// A channel handler that decodes raw bytes into NFSv3 calls, dispatches them to a file system, and encodes replies.
+///
+/// Add this handler directly to a server channel pipeline to serve an ``NFS3FileSystemNoAuth``
+/// implementation without manually wiring ``NFS3CallDecoder`` and ``NFS3ReplyEncoder``.
 public final class NFS3FileSystemServerHandler<FS: NFS3FileSystemNoAuth> {
     public typealias InboundIn = ByteBuffer
     public typealias OutboundOut = ByteBuffer
@@ -38,6 +42,9 @@ public final class NFS3FileSystemServerHandler<FS: NFS3FileSystemNoAuth> {
     private var writeBuffer = ByteBuffer()
     private let fillByteBuffer = ByteBuffer(repeating: 0x41, count: 4)
 
+    /// Creates a server handler backed by the given file system.
+    ///
+    /// - Parameter fs: The file system implementation that handles incoming NFSv3 calls.
     public init(_ fs: FS) {
         self.filesystem = fs
     }

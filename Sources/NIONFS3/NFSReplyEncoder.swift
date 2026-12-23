@@ -14,9 +14,11 @@
 
 import NIOCore
 
+/// An encoder that serializes RPC-framed NFSv3 and Mount procedure replies into a byte buffer.
 public struct NFS3ReplyEncoder: MessageToByteEncoder, Sendable {
     public typealias OutboundIn = RPCNFS3Reply
 
+    /// Creates a new reply encoder.
     public init() {}
 
     public func encode(data: RPCNFS3Reply, out: inout ByteBuffer) throws {

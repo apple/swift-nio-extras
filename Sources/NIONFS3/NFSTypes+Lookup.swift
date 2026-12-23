@@ -15,41 +15,61 @@
 import NIOCore
 
 // MARK: - Lookup
+
+/// An NFSv3 lookup call resolving a file name within a directory.
+///
+/// Corresponds to `NFSPROC3_LOOKUP` in [RFC 1813, Section 3.3.3](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.3).
 public struct NFS3CallLookup: Hashable & Sendable {
+    /// Creates a lookup call for an entry name in the given directory.
     public init(dir: NFS3FileHandle, name: String) {
         self.dir = dir
         self.name = name
     }
 
+    /// The file handle of the directory to search.
     public var dir: NFS3FileHandle
+    /// The file name to look up within the directory.
     public var name: String
 }
 
+/// An NFSv3 lookup reply containing the resolved file handle or an error status.
+///
+/// Corresponds to the `NFSPROC3_LOOKUP` reply in [RFC 1813, Section 3.3.3](https://www.rfc-editor.org/rfc/rfc1813#section-3.3.3).
 public struct NFS3ReplyLookup: Hashable & Sendable {
+    /// Creates a lookup reply with the given result.
     public init(result: NFS3Result<NFS3ReplyLookup.Okay, NFS3ReplyLookup.Fail>) {
         self.result = result
     }
 
+    /// The payload of a successful lookup reply.
     public struct Okay: Hashable & Sendable {
+        /// Creates a successful lookup payload.
         public init(fileHandle: NFS3FileHandle, attributes: NFS3FileAttr?, dirAttributes: NFS3FileAttr?) {
             self.fileHandle = fileHandle
             self.attributes = attributes
             self.dirAttributes = dirAttributes
         }
 
+        /// The file handle of the looked-up entry.
         public var fileHandle: NFS3FileHandle
+        /// Optional post-operation attributes of the looked-up entry.
         public var attributes: NFS3FileAttr?
+        /// Optional post-operation attributes of the parent directory.
         public var dirAttributes: NFS3FileAttr?
     }
 
+    /// The payload of a failed lookup reply.
     public struct Fail: Hashable & Sendable {
+        /// Creates a failed lookup payload.
         public init(dirAttributes: NFS3FileAttr? = nil) {
             self.dirAttributes = dirAttributes
         }
 
+        /// Optional post-operation attributes of the parent directory.
         public var dirAttributes: NFS3FileAttr?
     }
 
+    /// The outcome of the lookup procedure.
     public var result: NFS3Result<Okay, Fail>
 }
 

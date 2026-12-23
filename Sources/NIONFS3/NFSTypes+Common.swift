@@ -15,12 +15,16 @@
 import NIOCore
 
 // MARK: - NIONFS3 Specifics
+
+/// An ONC RPC call header paired with its decoded NFSv3 or Mount procedure call payload.
 public struct RPCNFS3Call: Hashable & Sendable {
+    /// Creates an RPC-wrapped NFSv3 call from an existing RPC call header and procedure payload.
     public init(rpcCall: RPCCall, nfsCall: NFS3Call) {
         self.rpcCall = rpcCall
         self.nfsCall = nfsCall
     }
 
+    /// Creates an RPC-wrapped NFSv3 call with the given transaction ID, credentials, and verifier.
     public init(
         nfsCall: NFS3Call,
         xid: UInt32,
@@ -76,38 +80,49 @@ public struct RPCNFS3Call: Hashable & Sendable {
         self = .init(rpcCall: rpcCall, nfsCall: nfsCall)
     }
 
+    /// The ONC RPC call header.
     public var rpcCall: RPCCall
+    /// The NFSv3 or Mount procedure call payload.
     public var nfsCall: NFS3Call
 }
 
 extension RPCNFS3Call: Identifiable {
     public typealias ID = UInt32
 
+    /// The RPC transaction identifier for this call.
     public var id: ID {
         self.rpcCall.xid
     }
 }
 
+/// An ONC RPC reply header paired with its NFSv3 or Mount procedure reply payload.
 public struct RPCNFS3Reply: Hashable & Sendable {
+    /// Creates an RPC-wrapped NFSv3 reply from an RPC reply header and procedure payload.
     public init(rpcReply: RPCReply, nfsReply: NFS3Reply) {
         self.rpcReply = rpcReply
         self.nfsReply = nfsReply
     }
 
+    /// The ONC RPC reply header.
     public var rpcReply: RPCReply
+    /// The NFSv3 or Mount procedure reply payload.
     public var nfsReply: NFS3Reply
 }
 
 extension RPCNFS3Reply: Identifiable {
     public typealias ID = UInt32
 
+    /// The RPC transaction identifier for this reply.
     public var id: ID {
         self.rpcReply.xid
     }
 }
 
+/// The outcome of an NFSv3 or Mount procedure, carrying either a success payload or a status code and failure payload.
 public enum NFS3Result<Okay, Fail> {
+    /// The procedure succeeded with the associated payload.
     case okay(Okay)
+    /// The procedure failed with the given status code and associated payload.
     case fail(NFS3Status, Fail)
 }
 
@@ -121,6 +136,9 @@ extension NFS3Result: Sendable where Okay: Sendable, Fail: Sendable {
 }
 
 extension NFS3Result {
+    /// The NFSv3 status code for this result.
+    ///
+    /// Returns ``NFS3Status/ok`` for ``okay(_:)``, or the associated error status for ``fail(_:_:)``.
     public var status: NFS3Status {
         switch self {
         case .okay:
@@ -133,6 +151,8 @@ extension NFS3Result {
 }
 
 // MARK: - General
+
+/// A 32-bit POSIX file permission mode bitmask.
 public struct NFS3FileMode: Hashable & Sendable {
     public typealias RawValue = UInt32
 
@@ -162,6 +182,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 32-bit UNIX user identifier.
 public struct NFS3UID: Hashable & Sendable {
     public typealias RawValue = UInt32
 
@@ -191,6 +212,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 32-bit UNIX group identifier.
 public struct NFS3GID: Hashable & Sendable {
     public typealias RawValue = UInt32
 
@@ -220,6 +242,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 64-bit byte size or count.
 public struct NFS3Size: Hashable & Sendable {
     public typealias RawValue = UInt64
 
@@ -249,6 +272,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 64-bit device major and minor number pair for special files.
 public struct NFS3SpecData: Hashable & Sendable {
     public typealias RawValue = UInt64
 
@@ -278,6 +302,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 64-bit unique file identifier within a file system.
 public struct NFS3FileID: Hashable & Sendable {
     public typealias RawValue = UInt64
 
@@ -307,6 +332,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 64-bit opaque directory position marker used when paginating directory reads.
 public struct NFS3Cookie: Hashable & Sendable {
     public typealias RawValue = UInt64
 
@@ -336,6 +362,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 64-bit opaque verifier that detects directory changes across paginated reads.
 public struct NFS3CookieVerifier: Hashable & Sendable {
     public typealias RawValue = UInt64
 
@@ -365,6 +392,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 64-bit byte offset within a file.
 public struct NFS3Offset: Hashable & Sendable {
     public typealias RawValue = UInt64
 
@@ -394,6 +422,7 @@ extension ByteBuffer {
     }
 }
 
+/// A 32-bit byte count for read and directory operations.
 public struct NFS3Count: Hashable & Sendable {
     public typealias RawValue = UInt32
 
@@ -423,7 +452,9 @@ extension ByteBuffer {
     }
 }
 
+/// An empty placeholder payload for NFSv3 replies that carry no extra failure data.
 public struct NFS3Nothing: Hashable & Sendable {
+    /// Creates an empty payload.
     public init() {}
 }
 
@@ -508,21 +539,27 @@ public enum NFS3FileType: UInt32, Sendable {
     case fifo = 7
 }
 
+/// A Boolean value in NFSv3 wire structures.
 public typealias NFS3Bool = Bool
 
+/// An opaque handle identifying a file system object on an NFSv3 server.
+///
+/// Corresponds to `nfs_fh3` in [RFC 1813, Section 2.5](https://www.rfc-editor.org/rfc/rfc1813#section-2.5).
 public struct NFS3FileHandle: Hashable & Sendable & CustomStringConvertible {
     @usableFromInline
     internal var _value: UInt64
 
+    /// Creates a file handle from a 64-bit unsigned integer identifier.
     public init(_ value: UInt64) {
         self._value = value
     }
 
-    /// Initialize an ``NFS3FileHandle`` with the raw representation.
+    /// Creates a file handle from its raw wire representation.
     ///
-    /// The spec requires the representation to take up 64 bytes or fewer.
+    /// RFC 1813 requires file handles to be 64 bytes or fewer; this implementation currently requires
+    /// exactly 8 bytes.
     ///
-    /// - seealso: https://www.rfc-editor.org/rfc/rfc1813#page-106
+    /// - SeeAlso: [RFC 1813, Section 2.5](https://www.rfc-editor.org/rfc/rfc1813#page-106)
     public init(_ bytes: ByteBuffer) {
         precondition(bytes.readableBytes <= 64, "NFS3 mandates that file handles are NFS3_FHSIZE (64) bytes or less.")
         precondition(
@@ -558,17 +595,25 @@ extension UInt32 {
     }
 }
 
+/// A timestamp with second and nanosecond precision.
 public struct NFS3Time: Hashable & Sendable {
+    /// Creates a timestamp from seconds and nanoseconds since the UNIX epoch.
     public init(seconds: UInt32, nanoseconds: UInt32) {
         self.seconds = seconds
         self.nanoseconds = nanoseconds
     }
 
+    /// Whole seconds since the UNIX epoch.
     public var seconds: UInt32
+    /// Nanoseconds past the whole second.
     public var nanoseconds: UInt32
 }
 
+/// File attributes for an NFSv3 file system object.
+///
+/// Corresponds to `fattr3` in [RFC 1813, Section 2.5](https://www.rfc-editor.org/rfc/rfc1813#section-2.5).
 public struct NFS3FileAttr: Hashable & Sendable {
+    /// Creates an NFSv3 file attribute record.
     public init(
         type: NFS3FileType,
         mode: NFS3FileMode,
@@ -599,40 +644,66 @@ public struct NFS3FileAttr: Hashable & Sendable {
         self.ctime = ctime
     }
 
+    /// The file type (such as regular file, directory, or symbolic link).
     public var type: NFS3FileType
+    /// The POSIX permission mode bits.
     public var mode: NFS3FileMode
+    /// The number of hard links to the file.
     public var nlink: UInt32
+    /// The owner’s user identifier.
     public var uid: NFS3UID
+    /// The owner’s group identifier.
     public var gid: NFS3GID
+    /// The file size in bytes.
     public var size: NFS3Size
+    /// The number of bytes of disk space used by the file.
     public var used: NFS3Size
+    /// Device numbers for special files.
     public var rdev: NFS3SpecData
+    /// The file system identifier.
     public var fsid: UInt64
+    /// The unique file identifier (inode number) within the file system.
     public var fileid: NFS3FileID
+    /// The time of last access.
     public var atime: NFS3Time
+    /// The time of last data modification.
     public var mtime: NFS3Time
+    /// The time of last attribute change.
     public var ctime: NFS3Time
 }
 
+/// Pre-operation attributes used for weak cache consistency.
+///
+/// Corresponds to `wcc_attr` in [RFC 1813, Section 2.5](https://www.rfc-editor.org/rfc/rfc1813#section-2.5).
 public struct NFS3WeakCacheConsistencyAttr: Hashable & Sendable {
+    /// Creates weak cache consistency attributes.
     public init(size: NFS3Size, mtime: NFS3Time, ctime: NFS3Time) {
         self.size = size
         self.mtime = mtime
         self.ctime = ctime
     }
 
+    /// The file size in bytes before the operation.
     public var size: NFS3Size
+    /// The last-modification timestamp before the operation.
     public var mtime: NFS3Time
+    /// The last-attribute-change timestamp before the operation.
     public var ctime: NFS3Time
 }
 
+/// Pre- and post-operation attributes returned to help clients maintain cache consistency.
+///
+/// Corresponds to `wcc_data` in [RFC 1813, Section 2.5](https://www.rfc-editor.org/rfc/rfc1813#section-2.5).
 public struct NFS3WeakCacheConsistencyData: Hashable & Sendable {
+    /// Creates weak cache consistency data with optional pre- and post-operation attributes.
     public init(before: NFS3WeakCacheConsistencyAttr? = nil, after: NFS3FileAttr? = nil) {
         self.before = before
         self.after = after
     }
 
+    /// Optional attributes of the object immediately before the operation.
     public var before: NFS3WeakCacheConsistencyAttr?
+    /// Optional attributes of the object immediately after the operation.
     public var after: NFS3FileAttr?
 }
 
@@ -916,8 +987,11 @@ extension ByteBuffer {
     }
 }
 
+/// The follow-up write action returned when partially serializing an NFSv3 reply to avoid copying large payloads.
 public enum NFS3PartialWriteNextStep: Hashable & Sendable {
+    /// The entire reply was already written to the header buffer.
     case doNothing
+    /// Write the payload buffer followed by the specified number of XDR alignment padding bytes.
     case writeBlob(ByteBuffer, numberOfFillBytes: Int)
 }
 
