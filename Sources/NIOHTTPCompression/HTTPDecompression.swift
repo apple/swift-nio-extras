@@ -51,7 +51,7 @@ public enum NIOHTTPDecompression: Sendable {
     public enum DecompressionError: Error, Equatable {
         /// The set ``NIOHTTPDecompression/DecompressionLimit`` has been exceeded
         case limit
-        /// An error occured when inflating.  Error code is included to aid diagnosis.
+        /// An error occurred when inflating. The error code is included to aid diagnosis.
         case inflationError(Int)
         /// The decoder couldn't be initialized. The error code is included to aid diagnosis.
         case initializationError(Int)

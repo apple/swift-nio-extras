@@ -305,20 +305,20 @@ public struct TimedCertificateReloader: CertificateReloader {
     public struct CertificateChainAndKeyPairReloadDiff: Sendable {
         /// The certificate chain used before this reload, or nil on the first load.
         public var previousCertificateChain: [NIOSSLCertificateSource]?
-        /// The `swift-certificates` representation of the certificate chain used before this reload, or nil on the first load.
+        /// The Swift Certificates representation of the certificate chain used before this reload, or nil on the first load.
         public var previousX509CertificateChain: [Certificate]?
         /// The private key used before this reload, or nil on the first load.
         public var previousPrivateKey: NIOSSLPrivateKeySource?
-        /// The `swift-certificates` representation of the private key used before this reload, or nil on the first load.
+        /// The Swift Certificates representation of the private key used before this reload, or nil on the first load.
         public var previousX509PrivateKey: Certificate.PrivateKey?
 
         /// The newly loaded certificate chain.
         public var currentCertificateChain: [NIOSSLCertificateSource]
-        /// The `swift-certificates` representation of the newly loaded certificate chain.
+        /// The Swift Certificates representation of the newly loaded certificate chain.
         public var currentX509CertificateChain: [Certificate]
         /// The newly loaded private key.
         public var currentPrivateKey: NIOSSLPrivateKeySource
-        /// The `swift-certificates` representation of the newly loaded private key.
+        /// The Swift Certificates representation of the newly loaded private key.
         public var currentX509PrivateKey: Certificate.PrivateKey
 
         /// Creates a reload diff.

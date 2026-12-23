@@ -16,7 +16,8 @@ import NIOCore
 
 extension NIOJSONRPCFraming {
     /// An encoder that emits JSON-RPC wire payloads prefixed with a Content-Length header.
-    /// HTTP-like headers as used by for example by LSP (Language Server Protocol).
+    ///
+    /// Uses HTTP-like headers such as those defined by the Language Server Protocol (LSP).
     public final class ContentLengthHeaderFrameEncoder: ChannelOutboundHandler {
         /// We'll get handed one message through the `Channel` of this type and will encode into `OutboundOut`
         public typealias OutboundIn = ByteBuffer
@@ -61,10 +62,11 @@ extension NIOJSONRPCFraming {
         }
     }
 
-    /// ``ContentLengthHeaderFrameDecoder`` is responsible for parsing JSON-RPC wire protocol with 'Content-Length'
-    /// HTTP-like headers as used by for example by LSP (Language Server Protocol).
+    /// A decoder that parses JSON-RPC wire payloads prefixed with a Content-Length header.
+    ///
+    /// Uses HTTP-like headers such as those defined by the Language Server Protocol (LSP).
     public struct ContentLengthHeaderFrameDecoder: ByteToMessageDecoder {
-        /// Emits one `ByteBuffer` containing one full payload with no headers.
+        /// Emits one byte buffer containing one full payload with no headers.
         public typealias InboundOut = ByteBuffer
 
         /// `ContentLengthHeaderFrameDecoder` is a simple state machine.
