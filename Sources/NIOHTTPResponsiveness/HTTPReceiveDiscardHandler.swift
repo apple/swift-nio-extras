@@ -41,10 +41,15 @@ public final class HTTPReceiveDiscardHandler: ChannelInboundHandler {
         case .head:
             return
         case .body(let buffer):
+            if self.expectationViolated {
+                // Already flushed a response, nothing else to do
+                return
+            }
+
             self.received += buffer.readableBytes
 
             // If the expectation is violated, send 4xx
-            if !self.expectationViolated, let expectation = self.expectation, self.received > expectation {
+            if let expectation = self.expectation, self.received > expectation {
                 self.onExpectationViolated(context: context, expectation: expectation)
             }
         case .end:

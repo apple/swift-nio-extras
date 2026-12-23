@@ -256,30 +256,98 @@ final class NIOHTTPResponsivenessTests: XCTestCase {
                 )
             )
         )
-        for _ in 0..<3 {
-            try channel.writeInbound(HTTPRequestPart.body(ByteBuffer(repeating: 0, count: 10)))
-        }
-        try channel.writeInbound(HTTPRequestPart.end(nil))
+        try channel.writeInbound(HTTPRequestPart.body(ByteBuffer(repeating: 0, count: 10)))
 
-        var heads = 0
-        var ends = 0
-        while let part = try channel.readOutbound(as: HTTPResponsePart.self) {
-            switch part {
-            case .head(let head):
-                heads += 1
-                XCTAssertEqual(head.status, .badRequest)
-            case .body:
-                break
-            case .end:
-                ends += 1
-            }
+        // The 400 is sent as soon as the first chunk exceeds the expectation
+        guard case let .head(head) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+            XCTFail("expected response head")
+            return
         }
-        XCTAssertEqual(heads, 1)
-        XCTAssertEqual(ends, 1)
-        let _ = try channel.finish()
+        XCTAssertEqual(head.status, .badRequest)
+        guard case let .body(body) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+            XCTFail("expected response body")
+            return
+        }
+        XCTAssertEqual(String(buffer: body), "Received in excess of expectation; expected(5) received(10)")
+        guard case .end = try channel.readOutbound(as: HTTPResponsePart.self) else {
+            XCTFail("expected response end")
+            return
+        }
+
+        // Later parts must not produce another response
+        try channel.writeInbound(HTTPRequestPart.body(ByteBuffer(repeating: 0, count: 10)))
+        try channel.writeInbound(HTTPRequestPart.body(ByteBuffer(repeating: 0, count: 10)))
+        try channel.writeInbound(HTTPRequestPart.end(nil))
+        XCTAssertNil(try channel.readOutbound(as: HTTPResponsePart.self))
+
+        XCTAssertTrue(try channel.finish().isClean)
     }
 
     func testMuxDownloadRejectsNegativeSize() throws {
+        for size in [-1, -5] {
+            let channel = EmbeddedChannel(
+                handler: SimpleResponsivenessRequestMux(
+                    responsivenessConfigBuffer: ByteBuffer(string: "test")
+                )
+            )
+            try channel.writeInbound(
+                HTTPRequestPart.head(
+                    HTTPRequest(
+                        method: .get,
+                        scheme: "http",
+                        authority: "localhost:8888",
+                        path: "/responsiveness/download/\(size)"
+                    )
+                )
+            )
+            guard case let .head(head) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+                XCTFail("expected response head")
+                return
+            }
+            XCTAssertEqual(head.status, .notFound)
+            guard case .body = try channel.readOutbound(as: HTTPResponsePart.self) else {
+                XCTFail("expected response body")
+                return
+            }
+            guard case .end = try channel.readOutbound(as: HTTPResponsePart.self) else {
+                XCTFail("expected response end")
+                return
+            }
+            XCTAssertTrue(try channel.finish().isClean)
+        }
+    }
+
+    func testMuxDownloadForwardsNegativeSize() throws {
+        for size in [-1, -5] {
+            let channel = EmbeddedChannel(
+                handler: SimpleResponsivenessRequestMux(
+                    responsivenessConfigBuffer: ByteBuffer(string: "test"),
+                    forwardOtherRequests: true
+                )
+            )
+            let request = HTTPRequest(
+                method: .get,
+                scheme: "http",
+                authority: "localhost:8888",
+                path: "/responsiveness/download/\(size)"
+            )
+            try channel.writeInbound(HTTPRequestPart.head(request))
+
+            // Not handled by the mux, so the request goes down the pipeline untouched
+            XCTAssertNil(try channel.readOutbound(as: HTTPResponsePart.self))
+            guard case let .head(forwarded) = try channel.readInbound(as: HTTPRequestPart.self) else {
+                XCTFail("expected forwarded request head")
+                return
+            }
+            XCTAssertEqual(forwarded.path, request.path)
+            XCTAssertTrue(try channel.finish().isClean)
+        }
+    }
+
+    func testMuxDripContentLengthMatchesBody() throws {
+        #if compiler(<6.3) && !canImport(Darwin)
+        throw XCTSkip("Runtime has runtime crashes that make this test useless on non-Apple platforms")
+        #else
         let channel = EmbeddedChannel(
             handler: SimpleResponsivenessRequestMux(
                 responsivenessConfigBuffer: ByteBuffer(string: "test")
@@ -291,16 +359,70 @@ final class NIOHTTPResponsivenessTests: XCTestCase {
                     method: .get,
                     scheme: "http",
                     authority: "localhost:8888",
-                    path: "/responsiveness/download/-5"
+                    path: "/drip?size=1024&count=2"
                 )
             )
         )
+
         guard case let .head(head) = try channel.readOutbound(as: HTTPResponsePart.self) else {
             XCTFail("expected response head")
             return
         }
-        XCTAssertEqual(head.status, .notFound)
-        let _ = try channel.finish()
+        XCTAssertEqual(head.status, .ok)
+        XCTAssertEqual(head.headerFields[.contentLength], "2048")
+
+        var received = 0
+        loop: while true {
+            switch try channel.readOutbound(as: HTTPResponsePart.self) {
+            case .body(let buffer):
+                received += buffer.readableBytes
+            case .end:
+                break loop
+            case .head:
+                XCTFail("unexpected second response head")
+                return
+            case nil:
+                // Next chunk is scheduled on the event loop
+                channel.embeddedEventLoop.advanceTime(by: .milliseconds(100))
+            }
+        }
+        XCTAssertEqual(received, 2048)
+        XCTAssertTrue(try channel.finish().isClean)
+        #endif
+    }
+
+    func testMuxDripRejectsNegativeQuery() throws {
+        for query in ["size=-1024&count=2", "size=1024&count=-2"] {
+            let channel = EmbeddedChannel(
+                handler: SimpleResponsivenessRequestMux(
+                    responsivenessConfigBuffer: ByteBuffer(string: "test")
+                )
+            )
+            try channel.writeInbound(
+                HTTPRequestPart.head(
+                    HTTPRequest(
+                        method: .get,
+                        scheme: "http",
+                        authority: "localhost:8888",
+                        path: "/drip?\(query)"
+                    )
+                )
+            )
+            guard case let .head(head) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+                XCTFail("expected response head")
+                return
+            }
+            XCTAssertEqual(head.status, .badRequest)
+            guard case .body = try channel.readOutbound(as: HTTPResponsePart.self) else {
+                XCTFail("expected response body")
+                return
+            }
+            guard case .end = try channel.readOutbound(as: HTTPResponsePart.self) else {
+                XCTFail("expected response end")
+                return
+            }
+            XCTAssertTrue(try channel.finish().isClean)
+        }
     }
 
     func testMuxDripRejectsOutOfRangeStatusCode() throws {

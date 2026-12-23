@@ -71,13 +71,34 @@ final class HTTPDrippingDownloadHandlerTests: XCTestCase {
         }
     }
 
-    func testQueryArgsRejectNegativeSizeAndCount() {
-        for query in ["size=-1", "count=-1", "size=-5&count=1", "size=-1&count=-1", "count=2&size=-1024"] {
+    func testQueryArgsRejectNegativeValues() {
+        for query in [
+            "size=-1", "count=-1", "size=-5&count=1", "size=-1&count=-1", "count=2&size=-1024",
+            "frequency=-1", "delay=-1",
+        ] {
             XCTAssertNil(HTTPDrippingDownloadHandler(queryArgsString: query[...].utf8), query)
         }
-        for query in ["size=0", "count=0", "size=1024&count=2"] {
-            XCTAssertNotNil(HTTPDrippingDownloadHandler(queryArgsString: query[...].utf8), query)
+    }
+
+    func testInitClampsNegativeCountAndSize() throws {
+        let channel = EmbeddedChannel(handler: HTTPDrippingDownloadHandler(count: -2, size: -5))
+
+        try channel.writeInbound(
+            HTTPRequestPart.head(HTTPRequest(method: .get, scheme: "http", authority: "whatever", path: "/drip"))
+        )
+
+        guard case let HTTPResponsePart.head(head) = (try channel.readOutbound())! else {
+            XCTFail("expected response head")
+            return
         }
+        XCTAssertEqual(head.headerFields[.contentLength], "0")
+
+        guard case HTTPResponsePart.end(nil) = (try channel.readOutbound())! else {
+            XCTFail("expected response end")
+            return
+        }
+
+        XCTAssertTrue(try channel.finish().isClean)
     }
 
     func dripTest(

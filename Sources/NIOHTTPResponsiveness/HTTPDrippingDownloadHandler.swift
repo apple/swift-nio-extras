@@ -59,8 +59,8 @@ public final class HTTPDrippingDownloadHandler: ChannelDuplexHandler {
     /// - Parameters:
     ///   - count: How many chunks should be sent. Note that the underlying HTTP
     ///            stack may split or combine these chunks into data frames as
-    ///            they see fit.
-    ///   - size: How large each chunk should be
+    ///            they see fit. Negative values are clamped to zero.
+    ///   - size: How large each chunk should be. Negative values are clamped to zero.
     ///   - frequency: How much time to wait between sending each chunk
     ///   - delay: How much time to wait before sending the first chunk
     ///   - code: What HTTP status code to send
@@ -72,8 +72,8 @@ public final class HTTPDrippingDownloadHandler: ChannelDuplexHandler {
         code: HTTPResponse.Status = .ok
     ) {
         self.frequency = frequency
-        self.size = size
-        self.count = count
+        self.size = max(0, size)
+        self.count = max(0, count)
         self.delay = delay
         self.code = code
     }
@@ -88,7 +88,7 @@ public final class HTTPDrippingDownloadHandler: ChannelDuplexHandler {
                 continue
             }
 
-            guard let secondNum = Int(Substring(second)) else {
+            guard let secondNum = Int(Substring(second)), secondNum >= 0 else {
                 return nil
             }
 
@@ -96,14 +96,8 @@ public final class HTTPDrippingDownloadHandler: ChannelDuplexHandler {
             case "frequency":
                 self.frequency = .seconds(Int64(secondNum))
             case "size":
-                guard secondNum >= 0 else {
-                    return nil
-                }
                 self.size = secondNum
             case "count":
-                guard secondNum >= 0 else {
-                    return nil
-                }
                 self.count = secondNum
             case "delay":
                 self.delay = .seconds(Int64(secondNum))
