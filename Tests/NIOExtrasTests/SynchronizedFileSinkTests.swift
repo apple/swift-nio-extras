@@ -60,6 +60,109 @@ final class SynchronizedFileSinkTests: XCTestCase {
             }
         }
     }
+
+    func testAsyncFileSinkAppendsToExistingFile() throws {
+        guard #available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *) else { return }
+        XCTAsyncTest {
+            try await withTemporaryFile { _, path in
+                let fileURL = URL(fileURLWithPath: path)
+                let originalData =
+                    Data(NIOWritePCAPHandler.pcapFileHeader.readableBytesView) + Data("Existing payload. ".utf8)
+                try originalData.write(to: fileURL)
+
+                let sink = try await NIOWritePCAPHandler.SynchronizedFileSink.asyncFileSinkWritingToFile(
+                    path: path,
+                    fileWritingMode: .appendToExistingPCAPFile,
+                    errorHandler: { XCTFail("Caught error \($0)") }
+                )
+
+                sink.write(buffer: ByteBuffer(string: "Hello, "))
+                sink.write(buffer: ByteBuffer(string: "world!"))
+                try await sink.close()
+
+                let data = try Data(contentsOf: fileURL)
+                XCTAssertEqual(data, originalData + Data("Hello, world!".utf8))
+            }
+        }
+    }
+
+    func testAsyncFileSinkTruncatesExistingFile() throws {
+        guard #available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *) else { return }
+        XCTAsyncTest {
+            // Keep the old contents longer than the replacement to detect a leftover suffix.
+            try await withTemporaryFile(content: String(repeating: "x", count: 128)) { _, path in
+                let sink = try await NIOWritePCAPHandler.SynchronizedFileSink.asyncFileSinkWritingToFile(
+                    path: path,
+                    fileWritingMode: .createNewPCAPFile,
+                    errorHandler: { XCTFail("Caught error \($0)") }
+                )
+
+                sink.write(buffer: ByteBuffer(string: "New payload"))
+                try await sink.close()
+
+                let data = try Data(contentsOf: URL(fileURLWithPath: path))
+                XCTAssertEqual(
+                    data,
+                    Data(NIOWritePCAPHandler.pcapFileHeader.readableBytesView) + Data("New payload".utf8)
+                )
+            }
+        }
+    }
+
+    func testAsyncFileSinkThrowsSetupErrors() throws {
+        guard #available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *) else { return }
+        XCTAsyncTest {
+            try await withTemporaryFile { _, path in
+                typealias Sink = NIOWritePCAPHandler.SynchronizedFileSink
+                // A regular file cannot be the parent directory of another file.
+                var cases: [(path: String, code: Sink.Error.ErrorCode)] = [
+                    (path + "/packets.pcap", .cannotOpenFileError)
+                ]
+                #if os(Linux)
+                // Opening /dev/full succeeds, but writing the PCAP header fails.
+                cases.append(("/dev/full", .cannotWriteToFileError))
+                #endif
+
+                for testCase in cases {
+                    let sink: Sink
+                    do {
+                        sink = try await Sink.asyncFileSinkWritingToFile(
+                            path: testCase.path,
+                            errorHandler: { XCTFail("Setup errors should be thrown: \($0)") }
+                        )
+                    } catch let error as Sink.Error {
+                        XCTAssertEqual(error.errorCode, testCase.code.rawValue, "Path: \(testCase.path)")
+                        continue
+                    }
+
+                    XCTFail("Expected setup to fail for \(testCase.path)")
+                    try await sink.close()
+                }
+            }
+        }
+    }
+
+    func testSimpleFileSinkAsyncSetupAndShutdown() throws {
+        guard #available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *) else { return }
+        XCTAsyncTest {
+            try await withTemporaryFile { file, path in
+                let sink = try await NIOWritePCAPHandler.SynchronizedFileSink.asyncFileSinkWritingToFile(
+                    path: path,
+                    errorHandler: { XCTFail("Caught error \($0)") }
+                )
+
+                sink.write(buffer: ByteBuffer(string: "Hello, "))
+                sink.write(buffer: ByteBuffer(string: "world!"))
+                try await sink.close()
+
+                let data = try Data(contentsOf: URL(fileURLWithPath: path))
+                XCTAssertEqual(
+                    data,
+                    Data(NIOWritePCAPHandler.pcapFileHeader.readableBytesView) + Data("Hello, world!".utf8)
+                )
+            }
+        }
+    }
 }
 
 private func withTemporaryFile<T>(
