@@ -14,7 +14,6 @@
 
 import CNIOLinux
 import Dispatch
-import NIOConcurrencyHelpers
 import NIOCore
 
 #if canImport(Darwin)
@@ -767,6 +766,50 @@ extension NIOWritePCAPHandler {
             fileWritingMode: FileWritingMode = .createNewPCAPFile,
             errorHandler: @escaping (Swift.Error) -> Void
         ) throws -> SynchronizedFileSink {
+            let workQueue: DispatchQueue = DispatchQueue(
+                label: "io.swiftnio.extras.WritePCAPHandler.SynchronizedFileSink.workQueue"
+            )
+
+            return try Self._fileSinkWritingToFile(
+                path: path,
+                fileWritingMode: fileWritingMode,
+                errorHandler: errorHandler,
+                workQueue: workQueue
+            )
+        }
+
+        @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
+        public static func asyncFileSinkWritingToFile(
+            path: String,
+            fileWritingMode: FileWritingMode = .createNewPCAPFile,
+            errorHandler: @escaping @Sendable (Swift.Error) -> Void
+        ) async throws -> SynchronizedFileSink {
+            let workQueue: DispatchQueue = DispatchQueue(
+                label: "io.swiftnio.extras.WritePCAPHandler.SynchronizedFileSink.workQueue"
+            )
+
+            return try await withCheckedThrowingContinuation { continuation in
+                workQueue.async {
+                    continuation.resume(
+                        with: Result {
+                            try Self._fileSinkWritingToFile(
+                                path: path,
+                                fileWritingMode: fileWritingMode,
+                                errorHandler: errorHandler,
+                                workQueue: workQueue
+                            )
+                        }
+                    )
+                }
+            }
+        }
+
+        private static func _fileSinkWritingToFile(
+            path: String,
+            fileWritingMode: FileWritingMode,
+            errorHandler: @escaping (Swift.Error) -> Void,
+            workQueue: DispatchQueue
+        ) throws -> SynchronizedFileSink {
             #if os(Windows)
             let fd = try path.withCString(encodedAs: UTF16.self) { pathPtr -> CInt in
                 let fd = _wsopen_s(
@@ -784,8 +827,8 @@ extension NIOWritePCAPHandler {
             }
             #else
             let oflag: CInt = fileWritingMode == FileWritingMode.createNewPCAPFile ? (O_TRUNC | O_CREAT) : O_APPEND
-            let fd = try path.withCString { pathPtr -> CInt in
-                let fd = open(pathPtr, O_WRONLY | oflag, 0o600)
+            let fd: CInt = try path.withCString { pathPtr -> CInt in
+                let fd: CInt = open(pathPtr, O_WRONLY | oflag, 0o600)
                 guard fd >= 0 else {
                     throw SynchronizedFileSink.Error(errorCode: Error.ErrorCode.cannotOpenFileError.rawValue)
                 }
@@ -793,31 +836,50 @@ extension NIOWritePCAPHandler {
             }
             #endif
 
-            if fileWritingMode == .createNewPCAPFile {
-                let writeOk = NIOWritePCAPHandler.pcapFileHeader.withUnsafeReadableBytes { ptr in
-                    #if os(Windows)
-                    let size = UInt32(ptr.count)
-                    #else
-                    let size = ptr.count
-                    #endif
-                    return sysWrite(fd, ptr.baseAddress, size) == size
-                }
-                guard writeOk else {
-                    throw SynchronizedFileSink.Error(errorCode: Error.ErrorCode.cannotWriteToFileError.rawValue)
-                }
-            }
-            return SynchronizedFileSink(
-                fileHandle: NIOFileHandle(_deprecatedTakingOwnershipOfDescriptor: fd),
-                errorHandler: errorHandler
+            let fileHandle: NIOFileHandle = NIOFileHandle(
+                _deprecatedTakingOwnershipOfDescriptor: fd
             )
+
+            do {
+                if fileWritingMode == .createNewPCAPFile {
+                    let writeOk: Bool = try fileHandle.withUnsafeFileDescriptor { fd in
+                        NIOWritePCAPHandler.pcapFileHeader.withUnsafeReadableBytes { ptr in
+                            #if os(Windows)
+                            let size: UInt32 = UInt32(ptr.count)
+                            #else
+                            let size: Int = ptr.count
+                            #endif
+
+                            return sysWrite(fd, ptr.baseAddress, size) == size
+                        }
+                    }
+
+                    guard writeOk else {
+                        throw SynchronizedFileSink.Error(
+                            errorCode: Error.ErrorCode.cannotWriteToFileError.rawValue
+                        )
+                    }
+                }
+
+                return SynchronizedFileSink(
+                    fileHandle: fileHandle,
+                    errorHandler: errorHandler,
+                    workQueue: workQueue
+                )
+            } catch {
+                // Attempt cleanup while preserving the original setup error.
+                try? fileHandle.close()
+                throw error
+            }
         }
 
         private init(
             fileHandle: NIOFileHandle,
-            errorHandler: @escaping (Swift.Error) -> Void
+            errorHandler: @escaping (Swift.Error) -> Void,
+            workQueue: DispatchQueue
         ) {
             self.fileHandle = fileHandle
-            self.workQueue = DispatchQueue(label: "io.swiftnio.extras.WritePCAPHandler.SynchronizedFileSink.workQueue")
+            self.workQueue = workQueue
             self.errorHandler = errorHandler
         }
 
@@ -860,9 +922,9 @@ extension NIOWritePCAPHandler {
                         while buffer.readableBytes > 0 {
                             try buffer.readWithUnsafeReadableBytes { dataPtr in
                                 #if os(Windows)
-                                let size = UInt32(dataPtr.count)
+                                let size: UInt32 = UInt32(dataPtr.count)
                                 #else
-                                let size = dataPtr.count
+                                let size: Int = dataPtr.count
                                 #endif
                                 let r = sysWrite(fd, dataPtr.baseAddress, size)
                                 assert(r != 0, "write returned 0 but we tried to write \(size) bytes")
@@ -880,103 +942,6 @@ extension NIOWritePCAPHandler {
             }
         }
     }
-    public final class AsynchronizedFileSink {
-        private let fileHandle: NIOFileHandle
-        private let eventLoop: EventLoop
-        private let errorHandler: @Sendable (Swift.Error) -> Void
-        private let state: NIOLockedValueBox<State> = NIOLockedValueBox(.running)
-
-        public enum FileWritingMode {
-            case appendToExistingPCAPFile
-            case createNewPCAPFile
-        }
-
-        public struct Error: Swift.Error {
-            public var errorCode: Int
-
-            internal enum ErrorCode: Int {
-                case cannotOpenFileError = 1
-                case cannotWriteToFileError
-            }
-        }
-
-        private enum State {
-            case running
-            case error(Swift.Error)
-        }
-
-        /// Creates an AsynchronizedFileSink for writing to a .pcap file at the given path.
-        /// If fileWritingMode is `.createNewPCAPFile`, a file header is written.
-        public static func fileSinkWritingToFile(
-            path: String,
-            fileWritingMode: FileWritingMode = .createNewPCAPFile,
-            errorHandler: @escaping @Sendable (Swift.Error) -> Void,
-            on eventLoop: EventLoop
-        ) async throws -> AsynchronizedFileSink {
-            let oflag: CInt = fileWritingMode == .createNewPCAPFile ? (O_TRUNC | O_CREAT) : O_APPEND
-            let fd: CInt = path.withCString { pathPtr in
-                open(pathPtr, O_WRONLY | oflag, 0o600)
-            }
-            if fd < 0 {
-                throw Error(errorCode: Error.ErrorCode.cannotOpenFileError.rawValue)
-            }
-
-            /// Write PCAP file header
-            if fileWritingMode == .createNewPCAPFile {
-                let writeOk: Bool = NIOWritePCAPHandler.pcapFileHeader.withUnsafeReadableBytes { ptr in
-                    sysWrite(fd, ptr.baseAddress, ptr.count) == ptr.count
-                }
-                if !writeOk {
-                    throw Error(errorCode: Error.ErrorCode.cannotWriteToFileError.rawValue)
-                }
-            }
-
-            let fileHandle: NIOFileHandle = NIOFileHandle(_deprecatedTakingOwnershipOfDescriptor: fd)
-            return AsynchronizedFileSink(fileHandle: fileHandle, eventLoop: eventLoop, errorHandler: errorHandler)
-        }
-
-        private init(
-            fileHandle: NIOFileHandle,
-            eventLoop: EventLoop,
-            errorHandler: @escaping @Sendable (Swift.Error) -> Void
-        ) {
-            self.fileHandle = fileHandle
-            self.eventLoop = eventLoop
-            self.errorHandler = errorHandler
-        }
-
-        public func write(buffer: ByteBuffer) async throws {
-            try self.fileHandle.withUnsafeFileDescriptor { fd in
-                var buffer = buffer
-                while buffer.readableBytes > 0 {
-                    try buffer.readWithUnsafeReadableBytes { dataPtr in
-                        let written = sysWrite(fd, dataPtr.baseAddress, dataPtr.count)
-                        guard written > 0 else {
-                            throw Error(errorCode: Error.ErrorCode.cannotWriteToFileError.rawValue)
-                        }
-                        return written
-                    }
-                }
-            }
-        }
-
-        /// Syncs the file to disk using fsync.
-        public func asyncSync() async throws {
-            try self.fileHandle.withUnsafeFileDescriptor { fd in
-                let result: CInt = fsync(fd)
-                if result != 0 {
-                    throw Error(errorCode: Error.ErrorCode.cannotWriteToFileError.rawValue)
-                }
-            }
-        }
-
-        /// Closes the file sink.
-        public func close() async throws {
-            try self.fileHandle.close()
-            print("File successfully closed.")
-        }
-    }
 }
 
 extension NIOWritePCAPHandler.SynchronizedFileSink: @unchecked Sendable {}
-extension NIOWritePCAPHandler.AsynchronizedFileSink: Sendable {}
