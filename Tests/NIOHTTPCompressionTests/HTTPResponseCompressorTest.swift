@@ -498,6 +498,16 @@ class HTTPResponseCompressorTest: XCTestCase {
         try assertGzippedResponse(channel: channel)
     }
 
+    func testHandlesQValuesWithLeadingWhitespace() throws {
+        let channel = try compressionChannel()
+        defer {
+            XCTAssertNoThrow(try channel.finish())
+        }
+
+        try sendRequest(acceptEncoding: "deflate; q=0.5, gzip;\tq=0.8", channel: channel)
+        try assertGzippedResponse(channel: channel)
+    }
+
     func testAlwaysPrefersHighestQValue() throws {
         let channel = try compressionChannel()
         defer {
