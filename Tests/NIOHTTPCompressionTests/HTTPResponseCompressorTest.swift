@@ -771,6 +771,27 @@ class HTTPResponseCompressorTest: XCTestCase {
         }
     }
 
+    func testInformationalResponseKeepsAcceptEncodingForFinalResponse() throws {
+        let channel = try compressionChannel()
+        defer {
+            XCTAssertNoThrow(try channel.finish())
+        }
+
+        try sendRequest(acceptEncoding: "deflate", channel: channel)
+        try sendRequest(acceptEncoding: "gzip", channel: channel)
+
+        let informational = HTTPServerResponsePart.head(.init(version: .http1_1, status: .continue))
+        let encodedInformational = ByteBuffer(string: "HTTP/1.1 100 Continue\r\n\r\n")
+
+        try channel.writeOutbound(informational)
+        XCTAssertEqual(try channel.readOutbound(as: ByteBuffer.self), encodedInformational)
+        try assertDeflatedResponse(channel: channel)
+
+        try channel.writeOutbound(informational)
+        XCTAssertEqual(try channel.readOutbound(as: ByteBuffer.self), encodedInformational)
+        try assertGzippedResponse(channel: channel)
+    }
+
     func testConditionalCompressionEnabled() throws {
         let loop = EmbeddedEventLoop()
         defer { try! loop.syncShutdownGracefully() }

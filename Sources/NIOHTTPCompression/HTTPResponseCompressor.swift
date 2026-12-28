@@ -185,7 +185,8 @@ public final class HTTPResponseCompressor: ChannelDuplexHandler, RemovableChanne
         switch httpData {
         case .head(var responseHead):
             /// Grab the algorithm to use from the bottom of the accept queue, which will help determine if we support compression for this response or not.
-            let algorithm = compressionAlgorithm()
+            /// An informational head (1xx except 101) is followed by another head for the same request, so it must leave the accept queue as it is.
+            let algorithm = responseHead.isInformational ? nil : compressionAlgorithm()
             let requestSupportsCompression = algorithm != nil && responseHead.status.mayHaveResponseBody
 
             /// If a predicate was set, ask it if we should compress when compression is supported, and give the predicate a chance to clean up any marker headers that may have been set even if compression were not supported.
@@ -301,6 +302,13 @@ public final class HTTPResponseCompressor: ChannelDuplexHandler, RemovableChanne
 
 @available(*, unavailable)
 extension HTTPResponseCompressor: Sendable {}
+
+extension HTTPResponseHead {
+    /// Whether another head follows this one, which is the case for every 1xx status except 101.
+    fileprivate var isInformational: Bool {
+        (100..<200).contains(self.status.code) && self.status != .switchingProtocols
+    }
+}
 
 /// A buffer object that allows us to keep track of how much of a HTTP response we've seen before
 /// a flush.
