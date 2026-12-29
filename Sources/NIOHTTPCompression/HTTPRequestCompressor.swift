@@ -42,8 +42,6 @@ public final class NIOHTTPRequestCompressor: ChannelOutboundHandler, RemovableCh
         case body(HTTPRequestHead, ByteBuffer)
         /// handler has written the head and some of the body out.
         case partialBody(ByteBuffer)
-        /// handler has finished
-        case end
     }
 
     /// encoding algorithm to use
@@ -146,7 +144,9 @@ public final class NIOHTTPRequestCompressor: ChannelOutboundHandler, RemovableCh
             default:
                 preconditionFailure("Unexpected End")
             }
-            state = .end
+            // get ready for the next request on this connection
+            state = .idle
+            pendingWritePromise = context.eventLoop.makePromise()
             compressor.shutdown()
         }
     }

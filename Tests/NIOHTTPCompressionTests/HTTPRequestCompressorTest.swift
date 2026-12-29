@@ -151,6 +151,21 @@ class HTTPRequestCompressorTest: XCTestCase {
         XCTAssertEqual(result.head.headers["content-encoding"].first, "gzip")
     }
 
+    func testMultipleRequestsOnOneConnection() throws {
+        let channel = try compressionChannel()
+
+        for text in ["first", "second"] {
+            let buffer = ByteBuffer(string: text)
+            try write(body: [buffer], to: channel)
+            var result = try read(from: channel)
+            var uncompressedBuffer = ByteBufferAllocator().buffer(capacity: buffer.readableBytes)
+            cnioextras_z_stream.decompressGzip(compressedBytes: &result.body, outputBuffer: &uncompressedBuffer)
+
+            XCTAssertEqual(buffer, uncompressedBuffer)
+            XCTAssertEqual(result.head.headers["content-encoding"].first, "gzip")
+        }
+    }
+
     func testMultipleBuffers() throws {
         let channel = try compressionChannel()
         var buffers: [ByteBuffer] = []
