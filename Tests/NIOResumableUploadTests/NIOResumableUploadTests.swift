@@ -240,7 +240,7 @@ final class NIOResumableUploadTests: XCTestCase {
 
     func testResumableUploadUninterruptedV3() throws {
         let channel = EmbeddedChannel()
-        let recorder = InboundRecorder<HTTPRequestPart, Never>()
+        let recorder = InboundRecorder<HTTPRequestPart, HTTPResponsePart>()
 
         let context = HTTPResumableUploadContext(origin: "https://example.com")
         try channel.pipeline.syncOperations.addHandler(
@@ -269,12 +269,23 @@ final class NIOResumableUploadTests: XCTestCase {
         }
         XCTAssertEqual(response.status.code, 104)
         XCTAssertNotNil(response.headerFields[.location])
+
+        recorder.write(HTTPResponsePart.head(HTTPResponse(status: .ok)))
+        recorder.write(HTTPResponsePart.end(nil))
+        guard case .head(let finalResponse) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+            XCTFail("Part is not response headers")
+            return
+        }
+        XCTAssertEqual(finalResponse.status.code, 200)
+        XCTAssertEqual(finalResponse.headerFields[.uploadIncomplete], "?0")
+        XCTAssertNil(finalResponse.headerFields[.uploadComplete])
+        XCTAssertEqual(try channel.readOutbound(as: HTTPResponsePart.self), .end(nil))
         XCTAssertTrue(try channel.finish().isClean)
     }
 
     func testResumableUploadUninterruptedV5() throws {
         let channel = EmbeddedChannel()
-        let recorder = InboundRecorder<HTTPRequestPart, Never>()
+        let recorder = InboundRecorder<HTTPRequestPart, HTTPResponsePart>()
 
         let context = HTTPResumableUploadContext(origin: "https://example.com")
         try channel.pipeline.syncOperations.addHandler(
@@ -303,12 +314,23 @@ final class NIOResumableUploadTests: XCTestCase {
         }
         XCTAssertEqual(response.status.code, 104)
         XCTAssertNotNil(response.headerFields[.location])
+
+        recorder.write(HTTPResponsePart.head(HTTPResponse(status: .ok)))
+        recorder.write(HTTPResponsePart.end(nil))
+        guard case .head(let finalResponse) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+            XCTFail("Part is not response headers")
+            return
+        }
+        XCTAssertEqual(finalResponse.status.code, 200)
+        XCTAssertEqual(finalResponse.headerFields[.uploadComplete], "?1")
+        XCTAssertNil(finalResponse.headerFields[.uploadIncomplete])
+        XCTAssertEqual(try channel.readOutbound(as: HTTPResponsePart.self), .end(nil))
         XCTAssertTrue(try channel.finish().isClean)
     }
 
     func testResumableUploadUninterruptedV6() throws {
         let channel = EmbeddedChannel()
-        let recorder = InboundRecorder<HTTPRequestPart, Never>()
+        let recorder = InboundRecorder<HTTPRequestPart, HTTPResponsePart>()
 
         let context = HTTPResumableUploadContext(origin: "https://example.com")
         try channel.pipeline.syncOperations.addHandler(
@@ -338,6 +360,17 @@ final class NIOResumableUploadTests: XCTestCase {
         }
         XCTAssertEqual(response.status.code, 104)
         XCTAssertNotNil(response.headerFields[.location])
+
+        recorder.write(HTTPResponsePart.head(HTTPResponse(status: .ok)))
+        recorder.write(HTTPResponsePart.end(nil))
+        guard case .head(let finalResponse) = try channel.readOutbound(as: HTTPResponsePart.self) else {
+            XCTFail("Part is not response headers")
+            return
+        }
+        XCTAssertEqual(finalResponse.status.code, 200)
+        XCTAssertEqual(finalResponse.headerFields[.uploadComplete], "?1")
+        XCTAssertNil(finalResponse.headerFields[.uploadIncomplete])
+        XCTAssertEqual(try channel.readOutbound(as: HTTPResponsePart.self), .end(nil))
         XCTAssertTrue(try channel.finish().isClean)
     }
 

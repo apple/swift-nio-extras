@@ -227,9 +227,9 @@ enum HTTPResumableUploadProtocol {
             finalResponse.headerFields[.location] = context.origin + resumePath
         }
         if version >= .v5 {
-            finalResponse.headerFields.uploadIncomplete = false
-        } else {
             finalResponse.headerFields.uploadComplete = true
+        } else {
+            finalResponse.headerFields.uploadIncomplete = false
         }
         finalResponse.headerFields.uploadOffset = offset
         return finalResponse
