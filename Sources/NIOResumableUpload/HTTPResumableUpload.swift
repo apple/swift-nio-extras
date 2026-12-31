@@ -292,7 +292,16 @@ extension HTTPResumableUpload {
     }
 
     private func saveUploadLength(complete: Bool, contentLength: Int64?, uploadLength: Int64?) -> Bool {
-        let computedUploadLength = complete ? contentLength.map { self.offset + $0 } : nil
+        let computedUploadLength: Int64?
+        if complete, let contentLength {
+            let (sum, overflow) = self.offset.addingReportingOverflow(contentLength)
+            if overflow {
+                return false
+            }
+            computedUploadLength = sum
+        } else {
+            computedUploadLength = nil
+        }
         if let knownUploadLength = self.uploadLength {
             if let computedUploadLength, knownUploadLength != computedUploadLength {
                 return false

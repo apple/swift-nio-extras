@@ -842,6 +842,72 @@ class WritePCAPHandlerTest: XCTestCase {
         }
     }
 
+    func testUnixDomainSocketAddressesFallBackToFakeIPAddresses() throws {
+        self.channel.localAddress = try SocketAddress(unixDomainSocketPath: "/tmp/local.sock")
+        try self.channel.connect(to: .init(unixDomainSocketPath: "/tmp/remote.sock")).wait()
+
+        try self.assertIPv4SYN(
+            source: SocketAddress(ipAddress: "111.111.111.111", port: 1111),
+            destination: SocketAddress(ipAddress: "222.222.222.222", port: 2222)
+        )
+    }
+
+    func testUnboundUnixDomainSocketFallsBackToFakeIPAddresses() throws {
+        try self.channel.connect(to: .init(unixDomainSocketPath: "/tmp/remote.sock")).wait()
+
+        XCTAssertNil(self.channel.localAddress)
+        try self.assertIPv4SYN(
+            source: SocketAddress(ipAddress: "111.111.111.111", port: 1111),
+            destination: SocketAddress(ipAddress: "222.222.222.222", port: 2222)
+        )
+    }
+
+    func testUnixDomainSocketUsesExplicitFakeIPAddresses() throws {
+        let fakeLocalAddress = try SocketAddress(ipAddress: "192.0.2.1", port: 1234)
+        let fakeRemoteAddress = try SocketAddress(ipAddress: "198.51.100.2", port: 5678)
+        let handler = NIOWritePCAPHandler(
+            mode: .client,
+            fakeLocalAddress: fakeLocalAddress,
+            fakeRemoteAddress: fakeRemoteAddress,
+            fileSink: { self.accumulatedPackets.append($0) }
+        )
+        self.channel = EmbeddedChannel(handler: handler)
+        self.channel.localAddress = try SocketAddress(unixDomainSocketPath: "/tmp/local.sock")
+        try self.channel.connect(to: .init(unixDomainSocketPath: "/tmp/remote.sock")).wait()
+
+        try self.assertIPv4SYN(source: fakeLocalAddress, destination: fakeRemoteAddress)
+    }
+
+    private func assertIPv4SYN(
+        source: SocketAddress,
+        destination: SocketAddress,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        try self.channel.throwIfErrorCaught()
+        XCTAssertEqual(1, self.accumulatedPackets.count, file: file, line: line)
+
+        var buffer = self.accumulatedPackets.first
+        var record = buffer?.readPCAPRecord()
+        XCTAssertEqual(2, record?.pcapProtocolID, file: file, line: line)  // 2 is IPv4
+        let ipPacket = try XCTUnwrap(record?.payload.readTCPIPv4(), file: file, line: line)
+
+        XCTAssertEqual([.syn], ipPacket.tcpHeader.flags, file: file, line: line)
+        self.assertEqual(
+            expectedAddress: source,
+            actualIPv4Address: ipPacket.src,
+            actualPort: ipPacket.tcpHeader.srcPort,
+            file: file,
+            line: line
+        )
+        self.assertEqual(
+            expectedAddress: destination,
+            actualIPv4Address: ipPacket.dst,
+            actualPort: ipPacket.tcpHeader.dstPort,
+            file: file,
+            line: line
+        )
+    }
 }
 
 struct PCAPRecord {
