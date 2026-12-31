@@ -21,7 +21,11 @@ extension HPACKHeaders {
     /// This function is only valid if called on a response header block. If the :status header
     /// is not present, this will throw.
     fileprivate func isInformationalResponse() throws -> Bool {
-        try self.peekPseudoHeader(name: ":status").first! == "1"
+        let status = try self.peekPseudoHeader(name: ":status")
+        guard let first = status.first else {
+            throw HTTP2TypeConversionError.invalidStatus
+        }
+        return first == "1"
     }
 
     /// Grabs a pseudo-header from a header block. Does not remove it.

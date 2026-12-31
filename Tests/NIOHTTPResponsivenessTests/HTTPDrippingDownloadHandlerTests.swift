@@ -62,6 +62,15 @@ final class HTTPDrippingDownloadHandlerTests: XCTestCase {
         try dripTest(count: 1, size: 0)
     }
 
+    func testQueryArgsStatusCodeRange() {
+        for code in ["200", "999"] {
+            XCTAssertNotNil(HTTPDrippingDownloadHandler(queryArgsString: "code=\(code)"[...].utf8))
+        }
+        for code in ["-1", "0", "100", "101", "199", "1000", "\(Int.min)", "\(Int.max)"] {
+            XCTAssertNil(HTTPDrippingDownloadHandler(queryArgsString: "code=\(code)"[...].utf8))
+        }
+    }
+
     func dripTest(
         count: Int,
         size: Int = 1024,
@@ -69,7 +78,7 @@ final class HTTPDrippingDownloadHandlerTests: XCTestCase {
         delay: TimeAmount = .seconds(5),
         code: HTTPResponse.Status = .ok
     ) throws {
-        #if compiler(>=6.2) && compiler(<6.3) && !canImport(Darwin)
+        #if compiler(<6.3) && !canImport(Darwin)
         throw XCTSkip("Runtime has runtime crashes that make this test useless on non-Apple platforms")
         #else
         let eventLoop = EmbeddedEventLoop()
