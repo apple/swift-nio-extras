@@ -871,7 +871,15 @@ extension ByteBuffer {
     public mutating func readNFS3List<Element>(readEntry: (inout ByteBuffer) throws -> Element) throws -> [Element] {
         let count = try self.readNFS3Count().rawValue
         var result: [Element] = []
-        result.reserveCapacity(Int(count))
+        // Cap the initial capacity reservation so an untrusted count cannot trigger
+        // a large allocation before the remaining buffer bytes are validated.
+        let maxInitialCapacity = 1024
+        let initialCapacity = min(
+            Int(clamping: count),
+            self.readableBytes / MemoryLayout<UInt32>.size,
+            maxInitialCapacity
+        )
+        result.reserveCapacity(initialCapacity)
 
         for _ in 0..<count {
             result.append(try readEntry(&self))
