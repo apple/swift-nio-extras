@@ -42,7 +42,10 @@ public enum NIOHTTPDecompression: Sendable {
             case .size(let allowed):
                 return decompressed > allowed
             case .ratio(let ratio):
-                return decompressed > compressed * ratio
+                // A ratio too large to multiply allows any size. It must not trap, on 32-bit platforms
+                // with ordinary ratios either.
+                let (allowed, overflow) = compressed.multipliedReportingOverflow(by: ratio)
+                return !overflow && decompressed > allowed
             }
         }
     }
@@ -129,6 +132,10 @@ public enum NIOHTTPDecompression: Sendable {
         /// This must be done if there is more data after a gzip member, in order for the decompression to be compliant with the gzip standard (RFC 1952).
         static let windowBitsWithAutomaticCompressionFormatDetection: Int32 = 15 + 32
 
+        /// Raw deflate data, with no zlib or gzip wrapper. Some servers send it as `Content-Encoding: deflate`,
+        /// which RFC 9110 defines as the zlib format.
+        static let windowBitsForRawDeflate: Int32 = -15
+
         private let limit: NIOHTTPDecompression.DecompressionLimit
         // zlib stores the address of this stream in its internal state. Keep it in separately
         // allocated storage so that its address remains stable for the entire decompression lifecycle.
@@ -185,6 +192,16 @@ public enum NIOHTTPDecompression: Sendable {
                 throw NIOHTTPDecompression.DecompressionError.initializationError(Int(rc))
             }
             self.isInitialized = true
+        }
+
+        /// Starts a new gzip member after the end of the previous one. The output counts against the same
+        /// limit as the members before it.
+        func startNextMember() throws {
+            precondition(self.isInitialized)
+            let rc = cnioextras_z_inflateReset(self.stream)
+            guard rc == CNIOEXTRAS_Z_OK else {
+                throw NIOHTTPDecompression.DecompressionError.initializationError(Int(rc))
+            }
         }
 
         @discardableResult
